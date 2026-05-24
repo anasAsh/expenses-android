@@ -121,6 +121,8 @@
     <string name="assign_category_title">Assign category</string>
     <string name="transactions_category_pick">Choose a category</string>
     <string name="needs_review_badge">Review</string>
+    <string name="needs_review_reason_low_confidence">Couldn\'t read clearly — verify amount and merchant.</string>
+    <string name="needs_review_reason_currency">Converted from a foreign currency — verify amount.</string>
     <string name="transaction_needs_category">Needs category</string>
     <string name="transaction_unassigned">Unassigned</string>
     <string name="rule_create_future">Remember category for this merchant</string>

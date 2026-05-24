@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.anasexpenses.budget.R
 import com.anasexpenses.budget.data.local.entity.TransactionEntity
 import com.anasexpenses.budget.data.local.entity.TxStatus
+import com.anasexpenses.budget.domain.PrdConstants
 import com.anasexpenses.budget.ui.theme.LocalSpacing
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -104,6 +105,17 @@ fun TransactionRow(
                     StatusPill(
                         label = stringResource(R.string.needs_review_badge),
                         tone = StatusPillTone.Caution,
+                    )
+                    val reasonRes =
+                        if (transaction.confidence >= PrdConstants.CONFIDENCE_AUTO_MIN) {
+                            R.string.needs_review_reason_currency
+                        } else {
+                            R.string.needs_review_reason_low_confidence
+                        }
+                    Text(
+                        stringResource(reasonRes),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
