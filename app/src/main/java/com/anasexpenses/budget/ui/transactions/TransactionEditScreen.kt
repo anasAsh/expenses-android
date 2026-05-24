@@ -10,41 +10,39 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anasexpenses.budget.R
 import com.anasexpenses.budget.data.local.entity.CategoryEntity
-import com.anasexpenses.budget.data.local.entity.TransactionEntity
 import com.anasexpenses.budget.data.local.entity.TxStatus
 import com.anasexpenses.budget.domain.money.formatJodFromMilli
+import com.anasexpenses.budget.ui.components.BudgetButton
+import com.anasexpenses.budget.ui.components.BudgetDestructiveButton
+import com.anasexpenses.budget.ui.components.BudgetModalBottomSheet
+import com.anasexpenses.budget.ui.components.DiscardConfirmDialog
+import com.anasexpenses.budget.ui.theme.LocalSpacing
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,7 +63,9 @@ fun TransactionEditScreen(
     val initial = entity!!
     val iso = remember { DateTimeFormatter.ISO_LOCAL_DATE }
     var merchantText by remember(initial.id) { mutableStateOf(initial.merchant) }
-    var amountText by remember(initial.id) { mutableStateOf(formatJodFromMilli(initial.amountMilliJod)) }
+    var amountText by remember(initial.id) {
+        mutableStateOf(formatJodFromMilli(initial.amountMilliJod))
+    }
     var dateText by remember(initial.id) {
         mutableStateOf(LocalDate.ofEpochDay(initial.dateEpochDay).format(iso))
     }
@@ -74,30 +74,44 @@ fun TransactionEditScreen(
     var categoryId by remember(initial.id) { mutableLongStateOf(initial.categoryId ?: -1L) }
     var fieldError by remember { mutableStateOf(false) }
     var deleteConfirmOpen by remember { mutableStateOf(false) }
+    var discardOpen by remember { mutableStateOf(false) }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text(stringResource(R.string.transaction_edit_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onClose) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(android.R.string.cancel),
-                        )
-                    }
-                },
-            )
+    val isDirty = merchantText != initial.merchant ||
+        amountText != formatJodFromMilli(initial.amountMilliJod) ||
+        dateText != LocalDate.ofEpochDay(initial.dateEpochDay).format(iso) ||
+        isRefund != initial.isRefund ||
+        dismissed != (initial.status == TxStatus.DISMISSED) ||
+        categoryId != (initial.categoryId ?: -1L)
+
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val s = LocalSpacing.current
+
+    fun closeSheet() {
+        scope.launch {
+            sheetState.hide()
+            onClose()
+        }
+    }
+
+    BudgetModalBottomSheet(
+        onDismissRequest = {
+            if (isDirty) discardOpen = true else closeSheet()
         },
-    ) { padding ->
+        modifier = modifier,
+        sheetState = sheetState,
+    ) {
         Column(
             modifier = Modifier
-                .padding(padding)
-                .padding(16.dp)
+                .padding(horizontal = s.lg)
+                .padding(bottom = s.lg)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(s.md),
         ) {
+            Text(
+                stringResource(R.string.transaction_edit_title),
+                style = MaterialTheme.typography.titleLarge,
+            )
             OutlinedTextField(
                 value = merchantText,
                 onValueChange = { merchantText = it; fieldError = false },
@@ -132,7 +146,11 @@ fun TransactionEditScreen(
                 Text(stringResource(R.string.transaction_edit_dismissed), modifier = Modifier.weight(1f))
                 Switch(checked = dismissed, onCheckedChange = { dismissed = it })
             }
-            Text(stringResource(R.string.assign_category_title), style = MaterialTheme.typography.labelMedium)
+            Text(
+                stringResource(R.string.assign_category_title),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             categories.forEach { c ->
                 CategoryRow(
                     c = c,
@@ -146,57 +164,72 @@ fun TransactionEditScreen(
                     color = MaterialTheme.colorScheme.error,
                 )
             }
-            Button(
-                onClick = {
-                    viewModel.save(
-                        merchantText,
-                        amountText,
-                        dateText,
-                        isRefund,
-                        dismissed,
-                        categoryId.takeIf { it > 0L },
-                    ) { ok ->
-                        if (ok) onClose() else fieldError = true
-                    }
-                },
+            // Action row: destructive (delete) on the leading edge, primary (save) trailing.
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text(stringResource(R.string.transaction_edit_save)) }
-            TextButton(
-                onClick = { deleteConfirmOpen = true },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.textButtonColors(
-                    contentColor = MaterialTheme.colorScheme.error,
-                ),
-            ) { Text(stringResource(R.string.transaction_delete)) }
+                horizontalArrangement = Arrangement.spacedBy(s.sm),
+            ) {
+                BudgetDestructiveButton(
+                    label = stringResource(R.string.transaction_delete),
+                    onClick = { deleteConfirmOpen = true },
+                    modifier = Modifier.weight(1f),
+                )
+                BudgetButton(
+                    label = stringResource(R.string.transaction_edit_save),
+                    onClick = {
+                        viewModel.save(
+                            merchantText,
+                            amountText,
+                            dateText,
+                            isRefund,
+                            dismissed,
+                            categoryId.takeIf { it > 0L },
+                        ) { ok ->
+                            if (ok) closeSheet() else fieldError = true
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
+    }
 
-        if (deleteConfirmOpen) {
-            AlertDialog(
-                onDismissRequest = { deleteConfirmOpen = false },
-                title = { Text(stringResource(R.string.transaction_delete_title)) },
-                text = { Text(stringResource(R.string.transaction_delete_body)) },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            deleteConfirmOpen = false
-                            viewModel.deleteTransaction { ok ->
-                                if (ok) onClose()
-                            }
-                        },
-                    ) {
-                        Text(
-                            stringResource(R.string.transaction_delete_confirm),
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { deleteConfirmOpen = false }) {
-                        Text(stringResource(android.R.string.cancel))
-                    }
-                },
-            )
-        }
+    if (deleteConfirmOpen) {
+        AlertDialog(
+            onDismissRequest = { deleteConfirmOpen = false },
+            title = { Text(stringResource(R.string.transaction_delete_title)) },
+            text = { Text(stringResource(R.string.transaction_delete_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        deleteConfirmOpen = false
+                        viewModel.deleteTransaction { ok ->
+                            if (ok) closeSheet()
+                        }
+                    },
+                ) {
+                    Text(
+                        stringResource(R.string.transaction_delete_confirm),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteConfirmOpen = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
+    }
+
+    if (discardOpen) {
+        DiscardConfirmDialog(
+            onDiscard = {
+                discardOpen = false
+                closeSheet()
+            },
+            onCancel = { discardOpen = false },
+        )
     }
 }
 

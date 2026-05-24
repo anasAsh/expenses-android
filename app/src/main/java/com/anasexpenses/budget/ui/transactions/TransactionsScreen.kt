@@ -1,7 +1,6 @@
 package com.anasexpenses.budget.ui.transactions
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,22 +8,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
@@ -39,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,21 +44,26 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.hilt.navigation.compose.hiltViewModel
-import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anasexpenses.budget.R
-import com.anasexpenses.budget.data.local.entity.CategoryEntity
-import com.anasexpenses.budget.data.local.entity.TransactionEntity
 import com.anasexpenses.budget.data.local.entity.TxStatus
-import com.anasexpenses.budget.domain.money.formatJodFromMilli
+import com.anasexpenses.budget.ui.components.BudgetEmptyState
+import com.anasexpenses.budget.ui.components.BudgetFilterChip
+import com.anasexpenses.budget.ui.components.CategoryDropdownField
+import com.anasexpenses.budget.ui.components.FilterChipRow
+import com.anasexpenses.budget.ui.components.TransactionRow
+import com.anasexpenses.budget.ui.theme.LocalSpacing
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun TransactionsScreen(
     modifier: Modifier = Modifier,
@@ -92,6 +94,41 @@ fun TransactionsScreen(
     var assignCatId by remember { mutableLongStateOf(-1L) }
     var createRule by remember { mutableStateOf(true) }
     var backApply by remember { mutableStateOf(false) }
+
+    var search by remember { mutableStateOf("") }
+    var chip by remember { mutableStateOf("all") }
+    val s = LocalSpacing.current
+
+    val needsReviewCount = remember(transactions) {
+        transactions.count { it.status == TxStatus.NEEDS_REVIEW }
+    }
+
+    val visibleTransactions by remember(transactions, search, chip) {
+        derivedStateOf {
+            transactions.asSequence()
+                .filter { t ->
+                    when (chip) {
+                        "needs" -> t.status == TxStatus.NEEDS_REVIEW
+                        else -> true
+                    }
+                }
+                .filter { t ->
+                    val q = search.trim()
+                    if (q.isEmpty()) true
+                    else t.merchant.contains(q, ignoreCase = true)
+                }
+                .toList()
+        }
+    }
+
+    val grouped by remember(visibleTransactions) {
+        derivedStateOf { groupByDay(visibleTransactions) }
+    }
+
+    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val dayHeaderFormatter = remember(locale) {
+        DateTimeFormatter.ofPattern("EEEE, d MMM", locale)
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -133,22 +170,89 @@ fun TransactionsScreen(
         Column(
             modifier = Modifier
                 .padding(padding)
-                .padding(16.dp),
+                .fillMaxSize(),
         ) {
             if (filterCategoryId == null) {
-                Text(stringResource(R.string.transactions_title), style = MaterialTheme.typography.headlineSmall)
-                Spacer(modifier = Modifier.padding(8.dp))
+                Text(
+                    stringResource(R.string.transactions_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.padding(horizontal = s.lg, vertical = s.md),
+                )
             }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(transactions, key = { it.id }) { t ->
-                    TransactionRow(
-                        transaction = t,
-                        onClick = {
-                            assignTxnId = t.id
-                            assignCatId = t.categoryId ?: -1L
-                            assignOpen = true
-                        },
+
+            // Search field.
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                singleLine = true,
+                label = { Text(stringResource(R.string.transactions_search_label)) },
+                placeholder = { Text(stringResource(R.string.transactions_search_hint)) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = s.lg),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+            )
+
+            Spacer(modifier = Modifier.height(s.sm))
+
+            // Filter chips.
+            FilterChipRow(
+                chips = listOf(
+                    BudgetFilterChip(
+                        key = "all",
+                        label = stringResource(R.string.transactions_chip_all),
+                    ),
+                    BudgetFilterChip(
+                        key = "needs",
+                        label = stringResource(R.string.transactions_chip_needs_review),
+                        badgeCount = needsReviewCount,
+                    ),
+                ),
+                selectedKey = chip,
+                onSelect = { chip = it },
+            )
+
+            Spacer(modifier = Modifier.height(s.sm))
+
+            // List or empty state.
+            if (grouped.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    BudgetEmptyState(
+                        icon = Icons.AutoMirrored.Filled.ReceiptLong,
+                        iconContentDescription = "",
+                        title = stringResource(R.string.transactions_empty_title),
+                        body = stringResource(R.string.transactions_empty_body),
                     )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(s.sm),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        horizontal = s.lg,
+                        vertical = s.sm,
+                    ),
+                ) {
+                    grouped.forEach { (day, txns) ->
+                        stickyHeader(key = "header-${day}") {
+                            DayHeader(
+                                day = day,
+                                formatter = dayHeaderFormatter,
+                                todayLabel = stringResource(R.string.transactions_day_today),
+                                yesterdayLabel = stringResource(R.string.transactions_day_yesterday),
+                            )
+                        }
+                        items(txns, key = { it.id }) { t ->
+                            TransactionRow(
+                                transaction = t,
+                                onClick = {
+                                    assignTxnId = t.id
+                                    assignCatId = t.categoryId ?: -1L
+                                    assignOpen = true
+                                },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -159,9 +263,7 @@ fun TransactionsScreen(
             onDismissRequest = { manualOpen = false },
             title = { Text(stringResource(R.string.manual_entry_add)) },
             text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                ) {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text(
                         text = stringResource(
                             R.string.category_edit_month_line,
@@ -170,7 +272,7 @@ fun TransactionsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(modifier = Modifier.padding(bottom = 8.dp))
+                    Spacer(modifier = Modifier.height(s.sm))
                     OutlinedTextField(
                         value = manualMerchant,
                         onValueChange = { manualMerchant = it },
@@ -237,8 +339,8 @@ fun TransactionsScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Edit,
-                            contentDescription = null,
-                            modifier = Modifier.padding(end = 8.dp),
+                            contentDescription = stringResource(R.string.icon_edit),
+                            modifier = Modifier.padding(end = s.sm),
                         )
                         Text(stringResource(R.string.transaction_edit_from_list))
                     }
@@ -279,111 +381,28 @@ fun TransactionsScreen(
 }
 
 @Composable
-private fun CategoryDropdownField(
-    categories: List<CategoryEntity>,
-    selectedCategoryId: Long,
-    onCategoryIdChange: (Long) -> Unit,
-    label: String,
-    includeUnassigned: Boolean,
+private fun DayHeader(
+    day: LocalDate,
+    formatter: DateTimeFormatter,
+    todayLabel: String,
+    yesterdayLabel: String,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    val unassignedLabel = stringResource(R.string.transaction_unassigned)
-    val pickLabel = stringResource(R.string.transactions_category_pick)
-    val valueText = when {
-        includeUnassigned && selectedCategoryId <= 0L -> unassignedLabel
-        selectedCategoryId > 0L -> categories.find { it.id == selectedCategoryId }?.name.orEmpty()
-        else -> ""
+    val today = remember { LocalDate.now() }
+    val text = when (day) {
+        today -> todayLabel
+        today.minusDays(1) -> yesterdayLabel
+        else -> day.format(formatter)
     }
-    Box(Modifier.fillMaxWidth()) {
-        OutlinedTextField(
-            value = valueText,
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(label) },
-            placeholder = if (!includeUnassigned && selectedCategoryId <= 0L) {
-                { Text(pickLabel) }
-            } else {
-                null
-            },
-            trailingIcon = {
-                IconButton(onClick = { expanded = !expanded }) {
-                    Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-                }
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) { expanded = true },
-        )
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-        ) {
-            if (includeUnassigned) {
-                DropdownMenuItem(
-                    text = { Text(unassignedLabel) },
-                    onClick = {
-                        onCategoryIdChange(-1L)
-                        expanded = false
-                    },
-                )
-            }
-            categories.forEach { c ->
-                DropdownMenuItem(
-                    text = { Text(c.name) },
-                    onClick = {
-                        onCategoryIdChange(c.id)
-                        expanded = false
-                    },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun TransactionRow(
-    transaction: TransactionEntity,
-    onClick: () -> Unit,
-) {
-    val dateStr = remember(transaction.dateEpochDay) {
-        LocalDate.ofEpochDay(transaction.dateEpochDay).format(DateTimeFormatter.ISO_LOCAL_DATE)
-    }
-    val needsCategory =
-        transaction.categoryId == null && transaction.status != TxStatus.DISMISSED
-    Card(
+    val s = LocalSpacing.current
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(
-            containerColor = if (needsCategory) {
-                MaterialTheme.colorScheme.tertiaryContainer
-            } else {
-                MaterialTheme.colorScheme.surface
-            },
-        ),
+            .padding(vertical = s.xs),
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(transaction.merchant, style = MaterialTheme.typography.titleMedium)
-                Text(dateStr, style = MaterialTheme.typography.bodySmall)
-                if (needsCategory) {
-                    Text(stringResource(R.string.transaction_needs_category), style = MaterialTheme.typography.labelSmall)
-                }
-                if (transaction.status == TxStatus.NEEDS_REVIEW) {
-                    Text(stringResource(R.string.needs_review_badge), style = MaterialTheme.typography.labelSmall)
-                }
-            }
-            Text(
-                formatJodFromMilli(transaction.amountMilliJod) + " JOD",
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
