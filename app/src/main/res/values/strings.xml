@@ -3,7 +3,63 @@
     <string name="nav_home">Home</string>
     <string name="nav_transactions">Transactions</string>
     <string name="nav_settings">Settings</string>
+    <!-- Icon-only a11y labels (used as contentDescription for decorative-looking icons). -->
+    <string name="icon_back">Back</string>
+    <string name="icon_close">Close</string>
+    <string name="icon_more">More options</string>
+    <string name="icon_search">Search</string>
+    <string name="icon_filter">Filter</string>
+    <string name="icon_edit">Edit</string>
+    <string name="icon_dropdown">Open dropdown</string>
     <string name="placeholder_home">Budget overview — coming soon.</string>
+
+    <!-- Home bento tiles (Phase 2) -->
+    <string name="home_summary_tile_title">Spent this month</string>
+    <string name="home_summary_on_pace">On pace</string>
+    <string name="home_summary_over_pace">Over pace</string>
+    <string name="home_summary_chart_cd">Spent %1$.3f of %2$.3f JOD this cycle.</string>
+    <string name="home_where_tile_title">Where it goes</string>
+    <string name="home_donut_other">Other</string>
+    <string name="home_donut_empty">No transactions yet.</string>
+    <string name="home_needs_review_tile_title">Needs review</string>
+    <string name="home_at_risk_section">Your categories</string>
+
+    <!-- Transactions list (Phase 3) -->
+    <string name="transactions_search_label">Search</string>
+    <string name="transactions_search_hint">Merchant…</string>
+    <string name="transactions_chip_all">All</string>
+    <string name="transactions_chip_needs_review">Needs review</string>
+    <string name="transactions_day_today">Today</string>
+    <string name="transactions_day_yesterday">Yesterday</string>
+    <string name="transactions_empty_title">No transactions yet</string>
+    <string name="transactions_empty_body">Send a test SMS or tap + to add one manually.</string>
+
+    <!-- Bottom sheets / discard (Phase 4) -->
+    <string name="discard_changes_title">Discard changes?</string>
+    <string name="discard_changes_body">You have unsaved edits. Discard them and close?</string>
+    <string name="discard_changes_confirm">Discard</string>
+
+    <!-- Settings sections (Phase 5) -->
+    <string name="settings_daily_backup_title">Backup</string>
+    <string name="settings_about_title">About</string>
+
+    <!-- Onboarding redesign (Phase 5) -->
+    <string name="onboarding_headline_line1">Track every dinar.</string>
+    <string name="onboarding_headline_line2">Automatically.</string>
+    <string name="onboarding_pitch">anasExpenses reads your bank SMS, categorises what you spent, and warns you before you blow your budget. All data stays on this phone.</string>
+    <string name="onboarding_bullet_offline">Works offline</string>
+    <string name="onboarding_bullet_no_account">No account, no signup</string>
+    <string name="onboarding_bullet_local">SMS stays on device — never uploaded</string>
+    <string name="onboarding_continue_without_sms">Continue without SMS</string>
+
+    <!-- Coachmarks (Phase 5) -->
+    <string name="coachmark_fab_body">Tap + to add a transaction manually.</string>
+    <string name="coachmark_dismiss">Got it</string>
+    <plurals name="home_needs_review_count">
+        <item quantity="zero">No transactions</item>
+        <item quantity="one">%1$d transaction</item>
+        <item quantity="other">%1$d transactions</item>
+    </plurals>
     <string name="placeholder_transactions">Transactions — coming soon.</string>
 
     <!-- Play policy: in-app SMS disclosure (READ_SMS / RECEIVE_SMS for bank SMS parsing only). -->

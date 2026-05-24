@@ -4,6 +4,64 @@
     <string name="nav_home">الرئيسية</string>
     <string name="nav_transactions">المعاملات</string>
     <string name="nav_settings">الإعدادات</string>
+    <!-- Icon-only a11y labels -->
+    <string name="icon_back">رجوع</string>
+    <string name="icon_close">إغلاق</string>
+    <string name="icon_more">المزيد من الخيارات</string>
+    <string name="icon_search">بحث</string>
+    <string name="icon_filter">تصفية</string>
+    <string name="icon_edit">تعديل</string>
+    <string name="icon_dropdown">فتح القائمة المنسدلة</string>
+    <!-- Home bento tiles (Phase 2) -->
+    <string name="home_summary_tile_title">المنفق هذا الشهر</string>
+    <string name="home_summary_on_pace">ضمن المسار</string>
+    <string name="home_summary_over_pace">خارج المسار</string>
+    <string name="home_summary_chart_cd">صرفت %1$.3f من أصل %2$.3f دينار في هذه الدورة.</string>
+    <string name="home_where_tile_title">أين يذهب</string>
+    <string name="home_donut_other">أخرى</string>
+    <string name="home_donut_empty">لا توجد معاملات بعد.</string>
+    <string name="home_needs_review_tile_title">يحتاج مراجعة</string>
+    <string name="home_at_risk_section">فئاتك</string>
+
+    <!-- Transactions list (Phase 3) -->
+    <string name="transactions_search_label">بحث</string>
+    <string name="transactions_search_hint">التاجر…</string>
+    <string name="transactions_chip_all">الكل</string>
+    <string name="transactions_chip_needs_review">يحتاج مراجعة</string>
+    <string name="transactions_day_today">اليوم</string>
+    <string name="transactions_day_yesterday">أمس</string>
+    <string name="transactions_empty_title">لا توجد معاملات بعد</string>
+    <string name="transactions_empty_body">أرسل رسالة SMS تجريبية أو اضغط + للإضافة يدوياً.</string>
+
+    <!-- Bottom sheets / discard (Phase 4) -->
+    <string name="discard_changes_title">إهمال التعديلات؟</string>
+    <string name="discard_changes_body">لديك تعديلات غير محفوظة. هل تريد إهمالها وإغلاق النافذة؟</string>
+    <string name="discard_changes_confirm">إهمال</string>
+
+    <!-- Settings sections (Phase 5) -->
+    <string name="settings_daily_backup_title">النسخ الاحتياطي</string>
+    <string name="settings_about_title">حول التطبيق</string>
+
+    <!-- Onboarding redesign (Phase 5) -->
+    <string name="onboarding_headline_line1">تتبّع كل دينار.</string>
+    <string name="onboarding_headline_line2">تلقائياً.</string>
+    <string name="onboarding_pitch">يقرأ التطبيق رسائل البنك، يصنّف ما أنفقته، وينبّهك قبل تجاوز ميزانيتك. تبقى البيانات على جهازك.</string>
+    <string name="onboarding_bullet_offline">يعمل دون إنترنت</string>
+    <string name="onboarding_bullet_no_account">بدون حساب أو تسجيل</string>
+    <string name="onboarding_bullet_local">رسائل SMS تبقى على جهازك — لا تُرفع لأي خادم</string>
+    <string name="onboarding_continue_without_sms">المتابعة بدون SMS</string>
+
+    <!-- Coachmarks (Phase 5) -->
+    <string name="coachmark_fab_body">اضغط + لإضافة معاملة يدوياً.</string>
+    <string name="coachmark_dismiss">حسناً</string>
+    <plurals name="home_needs_review_count">
+        <item quantity="zero">لا توجد معاملات</item>
+        <item quantity="one">معاملة %1$d</item>
+        <item quantity="two">معاملتان</item>
+        <item quantity="few">%1$d معاملات</item>
+        <item quantity="many">%1$d معاملة</item>
+        <item quantity="other">%1$d معاملة</item>
+    </plurals>
     <string name="onboarding_welcome_title">مرحباً</string>
     <string name="onboarding_welcome_body">جهّزنا لك فئات ميزانية افتراضية لتبدأ التتبع فوراً.</string>
     <string name="onboarding_default_categories_kickstart">ما يلي موجود مسبقاً في الشاشة الرئيسية لشهر الميزانية الحالي:\n\n%1$s\n\nيمكنك إعادة تسمية الفئات أو تغيير الأهداف الشهرية في أي وقت من الرئيسية، وإضافة فئات جديدة من هناك أيضاً.</string>
