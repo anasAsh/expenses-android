@@ -8,9 +8,12 @@ import com.anasexpenses.budget.data.local.entity.CategoryEntity
 import com.anasexpenses.budget.data.local.entity.TransactionEntity
 import com.anasexpenses.budget.data.local.entity.TxStatus
 import com.anasexpenses.budget.data.preferences.UserPreferencesRepository
+import com.anasexpenses.budget.domain.alerts.PredictiveEvaluator
 import com.anasexpenses.budget.domain.budget.BudgetRollup
 import com.anasexpenses.budget.domain.money.JodMoney
+import com.anasexpenses.budget.domain.time.BudgetCycle
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
 import java.time.YearMonth
 import java.util.Locale
 import javax.inject.Inject
@@ -102,6 +105,57 @@ class HomeViewModel @Inject constructor(
                     .sumOf { BudgetRollup.signedAmountMilliJod(it) }
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
+
+    /** Daily spend buckets across the visible cycle. Index 0 = first day of cycle. */
+    val dailyBurnDown: StateFlow<List<Long>> =
+        combine(
+            userPreferencesRepository.selectedMonth,
+            userPreferencesRepository.budgetCycleStartDay,
+        ) { month, startDay -> month to startDay }
+            .flatMapLatest { (month, startDay) ->
+                transactionRepository.observeTransactionsForMonth(month).map { transactions ->
+                    val range = BudgetCycle.epochDayRangeInclusive(month, startDay)
+                    val days = (range.last - range.first + 1).toInt().coerceAtLeast(1)
+                    val buckets = LongArray(days)
+                    for (t in transactions) {
+                        if (t.status == TxStatus.DISMISSED) continue
+                        val idx = (t.dateEpochDay - range.first).toInt()
+                        if (idx in 0 until days) {
+                            buckets[idx] += BudgetRollup.signedAmountMilliJod(t)
+                        }
+                    }
+                    buckets.toList()
+                }
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /**
+     * Linear month-end projection at today's pace.
+     * Returns [Long.MIN_VALUE] when the visible month isn't the current cycle month
+     * (in which case the predictive overlay should be hidden).
+     */
+    val projectedMonthEndSpend: StateFlow<Long> =
+        combine(
+            monthBudgetSummary,
+            userPreferencesRepository.selectedMonth,
+            userPreferencesRepository.budgetCycleStartDay,
+        ) { summary, month, startDay ->
+            val today = LocalDate.now()
+            val labeled = BudgetCycle.labeledYearMonthForDate(today, startDay)
+            if (labeled != month) return@combine Long.MIN_VALUE
+            val dayOfCycle = BudgetCycle.dayOfCycle(today, month, startDay) ?: return@combine Long.MIN_VALUE
+            val days = BudgetCycle.daysInCycle(month, startDay)
+            PredictiveEvaluator.projectedMonthEndSpend(
+                currentSpendMilli = summary.includedSpentMilliJod,
+                dayOfMonth = dayOfCycle,
+                daysInMonth = days,
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Long.MIN_VALUE)
+
+    /** Number of transactions flagged needs-review across all months. */
+    val needsReviewCount: StateFlow<Int> =
+        transactionRepository.observeNeedsReviewCount()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     fun addCategory(
         name: String,
