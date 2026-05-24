@@ -69,6 +69,7 @@ fun TransactionsScreen(
     modifier: Modifier = Modifier,
     onEditTransaction: (Long) -> Unit = {},
     onNavigateUp: () -> Unit = {},
+    initialFilter: String? = null,
     viewModel: TransactionsViewModel = hiltViewModel(),
 ) {
     val transactions by viewModel.transactions.collectAsStateWithLifecycle()
@@ -96,7 +97,7 @@ fun TransactionsScreen(
     var backApply by remember { mutableStateOf(false) }
 
     var search by remember { mutableStateOf("") }
-    var chip by remember { mutableStateOf("all") }
+    var chip by remember { mutableStateOf(if (initialFilter == "needs") "needs" else "all") }
     val s = LocalSpacing.current
 
     val needsReviewCount = remember(transactions) {

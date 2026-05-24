@@ -57,6 +57,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     onCategoryClick: (Long) -> Unit = {},
     onEditCategory: (Long) -> Unit = {},
+    onNeedsReviewClick: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
     tourViewModel: FirstLaunchTourViewModel = hiltViewModel(),
 ) {
@@ -195,7 +196,7 @@ fun HomeScreen(
                     )
                     NeedsReviewTile(
                         count = needsReview,
-                        onClick = { /* Phase 3 wires the route */ },
+                        onClick = onNeedsReviewClick,
                         modifier = Modifier.weight(1f),
                     )
                 }

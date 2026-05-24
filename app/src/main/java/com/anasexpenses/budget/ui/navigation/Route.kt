@@ -4,6 +4,9 @@ sealed class Route(val route: String) {
     data object Home : Route("home")
     data object Transactions : Route("transactions")
 
+    /** Transactions list pre-filtered to needs-review entries. */
+    data object TransactionsNeedsReview : Route("transactions/needs")
+
     /** Transactions list filtered to one category (same month as global selection). */
     data object TransactionsForCategory : Route("transactions/category/{categoryId}") {
         fun routeWithArgs(categoryId: Long) = "transactions/category/$categoryId"

@@ -141,6 +141,7 @@ private fun BudgetRootScaffold() {
                         label = transactionsLabel,
                         selected = currentDestination?.route?.let { r ->
                             r == Route.Transactions.route ||
+                                r == Route.TransactionsNeedsReview.route ||
                                 r.startsWith("transactions/category/")
                         } == true,
                         onClick = { navigateTopLevel(Route.Transactions.route) },
@@ -174,6 +175,13 @@ private fun BudgetRootScaffold() {
                     onEditCategory = { categoryId ->
                         navController.navigate(Route.CategoryEdit.routeWithArgs(categoryId))
                     },
+                    onNeedsReviewClick = {
+                        navController.navigate(Route.TransactionsNeedsReview.route) {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
                 )
             }
             composable(
@@ -187,6 +195,15 @@ private fun BudgetRootScaffold() {
                         navController.navigate(Route.TransactionEdit.routeWithArgs(id))
                     },
                     onNavigateUp = { navController.navigateUp() },
+                )
+            }
+            composable(route = Route.TransactionsNeedsReview.route) {
+                TransactionsScreen(
+                    onEditTransaction = { id ->
+                        navController.navigate(Route.TransactionEdit.routeWithArgs(id))
+                    },
+                    onNavigateUp = { navController.navigateUp() },
+                    initialFilter = "needs",
                 )
             }
             composable(
