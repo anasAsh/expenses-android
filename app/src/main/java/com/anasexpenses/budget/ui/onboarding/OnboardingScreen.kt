@@ -3,95 +3,123 @@ package com.anasexpenses.budget.ui.onboarding
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.anasexpenses.budget.R
-import com.anasexpenses.budget.domain.category.DefaultCategorySeeds
-
-private enum class SmsStepOutcome {
-    None,
-    Granted,
-    DeniedOrPartial,
-    Skipped,
-}
+import com.anasexpenses.budget.ui.components.BudgetButton
+import com.anasexpenses.budget.ui.components.BudgetOutlinedButton
+import com.anasexpenses.budget.ui.theme.LocalSpacing
 
 @Composable
 fun OnboardingScreen(
     modifier: Modifier = Modifier,
     viewModel: OnboardingViewModel = hiltViewModel(),
 ) {
-    var smsOutcome by remember { mutableStateOf(SmsStepOutcome.None) }
-
     val smsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
-    ) { result ->
-        smsOutcome =
-            if (result.isNotEmpty() && result.values.all { granted -> granted }) {
-                SmsStepOutcome.Granted
-            } else {
-                SmsStepOutcome.DeniedOrPartial
-            }
+    ) { _ ->
+        // Whether granted or not, the user has made a decision — finish onboarding.
+        viewModel.finishOnboarding()
     }
 
     LaunchedEffect(Unit) {
         viewModel.ensureStarterCategoriesIfNeeded()
     }
 
-    val excludedFromSpendSuffix = stringResource(R.string.onboarding_category_excluded_suffix)
-    val defaultCategoryBullets = DefaultCategorySeeds.rows.joinToString("\n") { row ->
-        val suffix = if (row.excludedFromSpend) " ($excludedFromSpendSuffix)" else ""
-        "• ${row.name}$suffix"
-    }
+    val s = LocalSpacing.current
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(horizontal = s.xl)
+            .padding(top = s.xxxl, bottom = s.xl),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(s.lg),
     ) {
+        // Brand mark.
+        Box(
+            modifier = Modifier
+                .size(96.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Default.AccountBalanceWallet,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(48.dp),
+            )
+        }
+
+        Spacer(modifier = Modifier.padding(top = s.sm))
+
+        // Two-line headline.
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.Start,
+            verticalArrangement = Arrangement.spacedBy(s.xs),
+        ) {
+            Text(
+                text = stringResource(R.string.onboarding_headline_line1),
+                style = MaterialTheme.typography.displaySmall,
+            )
+            Text(
+                text = stringResource(R.string.onboarding_headline_line2),
+                style = MaterialTheme.typography.displaySmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+
+        // Pitch paragraph.
         Text(
-            text = stringResource(R.string.onboarding_welcome_title),
-            style = MaterialTheme.typography.headlineSmall,
-        )
-        Text(
-            text = stringResource(R.string.onboarding_welcome_body),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Text(
-            text = stringResource(R.string.onboarding_default_categories_kickstart, defaultCategoryBullets),
-            style = MaterialTheme.typography.bodyMedium,
+            text = stringResource(R.string.onboarding_pitch),
+            style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        Text(
-            text = stringResource(R.string.sms_permission_title),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Text(
-            text = stringResource(R.string.sms_permission_body),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Button(
+        // Reassurance bullets.
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(s.sm),
+        ) {
+            ReassuranceBullet(text = stringResource(R.string.onboarding_bullet_local))
+            ReassuranceBullet(text = stringResource(R.string.onboarding_bullet_offline))
+            ReassuranceBullet(text = stringResource(R.string.onboarding_bullet_no_account))
+        }
+
+        Spacer(modifier = Modifier.padding(top = s.lg))
+
+        // Buttons.
+        BudgetButton(
+            label = stringResource(R.string.sms_permission_grant),
             onClick = {
                 smsLauncher.launch(
                     arrayOf(
@@ -101,58 +129,43 @@ fun OnboardingScreen(
                 )
             },
             modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.sms_permission_grant))
-        }
-        Button(
+        )
+        BudgetOutlinedButton(
+            label = stringResource(R.string.onboarding_continue_without_sms),
             onClick = {
                 viewModel.markSmsSkipped()
-                smsOutcome = SmsStepOutcome.Skipped
+                viewModel.finishOnboarding()
             },
             modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.sms_permission_skip))
-        }
+        )
+    }
+}
 
-        when (smsOutcome) {
-            SmsStepOutcome.Granted -> {
-                Text(
-                    text = stringResource(R.string.onboarding_sms_granted_proceed),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = stringResource(R.string.onboarding_tap_start_budgeting_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            SmsStepOutcome.DeniedOrPartial, SmsStepOutcome.Skipped -> {
-                Text(
-                    text = stringResource(R.string.onboarding_sms_continue_without_sms_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = stringResource(R.string.onboarding_tap_start_budgeting_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-            SmsStepOutcome.None -> {
-                Text(
-                    text = stringResource(R.string.onboarding_sms_choose_then_proceed_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-
-        FilledTonalButton(
-            onClick = { viewModel.finishOnboarding() },
-            modifier = Modifier.fillMaxWidth(),
+@Composable
+private fun ReassuranceBullet(text: String) {
+    val s = LocalSpacing.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(s.sm),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(20.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.secondaryContainer),
+            contentAlignment = Alignment.Center,
         ) {
-            Text(stringResource(R.string.onboarding_finish))
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(14.dp),
+            )
         }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Start,
+        )
     }
 }

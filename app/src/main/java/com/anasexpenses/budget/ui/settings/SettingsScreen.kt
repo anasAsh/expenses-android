@@ -13,14 +13,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,10 +29,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anasexpenses.budget.R
+import com.anasexpenses.budget.ui.components.BudgetButton
+import com.anasexpenses.budget.ui.components.BudgetCard
+import com.anasexpenses.budget.ui.components.BudgetTextButton
+import com.anasexpenses.budget.ui.components.SettingsRow
+import com.anasexpenses.budget.ui.components.SettingsRowDivider
+import com.anasexpenses.budget.ui.components.SettingsSection
+import com.anasexpenses.budget.ui.theme.LocalSpacing
 
 @Composable
 fun SettingsScreen(
@@ -71,28 +77,42 @@ fun SettingsScreen(
         }
     }
 
+    val s = LocalSpacing.current
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(vertical = s.md),
+        verticalArrangement = Arrangement.spacedBy(s.md),
     ) {
-        Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall)
+        Text(
+            stringResource(R.string.settings_title),
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.padding(horizontal = s.lg, vertical = s.sm),
+        )
 
-        Text(stringResource(R.string.settings_budget_cycle_title), style = MaterialTheme.typography.titleMedium)
-        Text(
-            stringResource(R.string.settings_budget_cycle_help),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            stringResource(R.string.settings_budget_cycle_current, cycleDay),
-            style = MaterialTheme.typography.bodyLarge,
-        )
-        Box {
-            TextButton(onClick = { cycleMenuOpen = true }) {
-                Text(stringResource(R.string.settings_budget_cycle_open_menu))
+        // -----------------------------------------------------------------
+        // Budget cycle
+        // -----------------------------------------------------------------
+        Box(modifier = Modifier.padding(horizontal = s.lg)) {
+            SettingsSection(title = stringResource(R.string.settings_budget_cycle_title)) {
+                SettingsRow(
+                    label = stringResource(R.string.settings_budget_cycle_current, cycleDay),
+                    value = cycleDay.toString(),
+                    trailing = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = stringResource(R.string.icon_more),
+                        )
+                    },
+                    onClick = { cycleMenuOpen = true },
+                )
+                Text(
+                    stringResource(R.string.settings_budget_cycle_help),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = s.lg, vertical = s.xs),
+                )
             }
             DropdownMenu(
                 expanded = cycleMenuOpen,
@@ -110,85 +130,118 @@ fun SettingsScreen(
             }
         }
 
-        Text(
-            stringResource(R.string.settings_metrics_title),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Text(
-            stringResource(R.string.settings_metrics_template, smsRows.toString(), manualRows.toString()),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-
-        Button(
-            onClick = {
-                createDoc.launch("anas-budget-backup.db")
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.settings_export_db))
-        }
-
-        Text(
-            stringResource(R.string.settings_cloud_planned),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            stringResource(
-                if (dailyBackupTreeUri.isNullOrBlank()) {
-                    R.string.settings_daily_backup_status_off
-                } else {
-                    R.string.settings_daily_backup_status_on
-                },
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (dailyBackupTreeUri.isNullOrBlank()) {
-            Button(
-                onClick = { pickBackupFolder.launch(null) },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.settings_daily_backup_enable))
-            }
-        } else {
-            Button(
-                onClick = {
-                    viewModel.disableDailyBackup { ok ->
-                        status = context.getString(
-                            if (ok) R.string.settings_daily_backup_disabled_done else R.string.settings_daily_backup_disable_failed,
+        // -----------------------------------------------------------------
+        // Bank SMS
+        // -----------------------------------------------------------------
+        Box(modifier = Modifier.padding(horizontal = s.lg)) {
+            SettingsSection(title = stringResource(R.string.settings_metrics_title)) {
+                SettingsRow(
+                    label = stringResource(R.string.settings_metrics_template,
+                        smsRows.toString(), manualRows.toString()),
+                )
+                SettingsRowDivider()
+                SettingsRow(
+                    label = stringResource(R.string.settings_sms_backfill),
+                    onClick = {
+                        viewModel.runInboxBackfill { n ->
+                            status = context.getString(R.string.settings_backfill_done, n)
+                        }
+                    },
+                    trailing = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = stringResource(R.string.icon_more),
                         )
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.settings_daily_backup_disable))
+                    },
+                )
             }
         }
 
-        Button(
-            onClick = {
-                viewModel.runInboxBackfill { n ->
-                    status = context.getString(R.string.settings_backfill_done, n)
+        // -----------------------------------------------------------------
+        // Backup
+        // -----------------------------------------------------------------
+        Box(modifier = Modifier.padding(horizontal = s.lg)) {
+            SettingsSection(title = stringResource(R.string.settings_daily_backup_title)) {
+                SettingsRow(
+                    label = stringResource(
+                        if (dailyBackupTreeUri.isNullOrBlank()) {
+                            R.string.settings_daily_backup_status_off
+                        } else {
+                            R.string.settings_daily_backup_status_on
+                        },
+                    ),
+                )
+                SettingsRowDivider()
+                if (dailyBackupTreeUri.isNullOrBlank()) {
+                    SettingsRow(
+                        label = stringResource(R.string.settings_daily_backup_enable),
+                        onClick = { pickBackupFolder.launch(null) },
+                        trailing = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = stringResource(R.string.icon_more),
+                            )
+                        },
+                    )
+                } else {
+                    SettingsRow(
+                        label = stringResource(R.string.settings_daily_backup_disable),
+                        onClick = {
+                            viewModel.disableDailyBackup { ok ->
+                                status = context.getString(
+                                    if (ok) R.string.settings_daily_backup_disabled_done
+                                    else R.string.settings_daily_backup_disable_failed,
+                                )
+                            }
+                        },
+                    )
                 }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.settings_sms_backfill))
+                SettingsRowDivider()
+                SettingsRow(
+                    label = stringResource(R.string.settings_export_db),
+                    onClick = { createDoc.launch("anas-budget-backup.db") },
+                    trailing = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = stringResource(R.string.icon_more),
+                        )
+                    },
+                )
+            }
         }
 
-        Button(
-            onClick = {
-                viewModel.openPrivacyPolicyUrl(context.getString(R.string.privacy_policy_url))
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.settings_privacy_policy))
+        // -----------------------------------------------------------------
+        // About
+        // -----------------------------------------------------------------
+        Box(modifier = Modifier.padding(horizontal = s.lg)) {
+            SettingsSection(title = stringResource(R.string.settings_about_title)) {
+                SettingsRow(
+                    label = stringResource(R.string.settings_privacy_policy),
+                    onClick = {
+                        viewModel.openPrivacyPolicyUrl(
+                            context.getString(R.string.privacy_policy_url),
+                        )
+                    },
+                    trailing = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = stringResource(R.string.icon_more),
+                        )
+                    },
+                )
+            }
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.settings_debug_paste_sms), style = MaterialTheme.typography.titleMedium)
+        // -----------------------------------------------------------------
+        // Debug paste-SMS card (kept as-is, less prominent)
+        // -----------------------------------------------------------------
+        Box(modifier = Modifier.padding(horizontal = s.lg)) {
+            BudgetCard {
+                Text(
+                    stringResource(R.string.settings_debug_paste_sms),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Spacer(modifier = Modifier.height(s.sm))
                 OutlinedTextField(
                     value = pasteBody,
                     onValueChange = { pasteBody = it },
@@ -196,24 +249,29 @@ fun SettingsScreen(
                     minLines = 3,
                     label = { Text(stringResource(R.string.settings_paste_sms_hint)) },
                 )
-                Button(
+                Spacer(modifier = Modifier.height(s.sm))
+                BudgetButton(
+                    label = stringResource(R.string.settings_parse_pasted_sms),
                     onClick = {
                         viewModel.ingestPastedSms(pasteBody) { ok ->
                             status = context.getString(
-                                if (ok) R.string.settings_paste_ingested else R.string.settings_paste_empty,
+                                if (ok) R.string.settings_paste_ingested
+                                else R.string.settings_paste_empty,
                             )
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.settings_parse_pasted_sms))
-                }
+                )
             }
         }
 
         status?.let {
-            Spacer(Modifier.height(4.dp))
-            Text(it, style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(s.xs))
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = s.lg),
+            )
         }
     }
 }

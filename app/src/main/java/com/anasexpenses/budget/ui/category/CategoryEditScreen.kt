@@ -9,36 +9,35 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anasexpenses.budget.R
 import com.anasexpenses.budget.data.local.entity.CategoryEntity
 import com.anasexpenses.budget.domain.money.formatJodFromMilli
+import com.anasexpenses.budget.ui.components.BudgetButton
+import com.anasexpenses.budget.ui.components.BudgetModalBottomSheet
+import com.anasexpenses.budget.ui.components.DiscardConfirmDialog
+import com.anasexpenses.budget.ui.theme.LocalSpacing
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,38 +53,28 @@ fun CategoryEditScreen(
 
     when (val state = uiState) {
         CategoryEditUiState.Loading -> {
-            Box(
-                Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            return
         }
         CategoryEditUiState.NotFound -> {
-            Scaffold(
-                modifier = modifier.fillMaxSize(),
-                topBar = {
-                    CenterAlignedTopAppBar(
-                        title = { Text(stringResource(R.string.category_edit_title)) },
-                        navigationIcon = {
-                            IconButton(onClick = onClose) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = stringResource(android.R.string.cancel),
-                                )
-                            }
-                        },
+            // Render as a sheet too — uses the same dismissal contract.
+            BudgetModalBottomSheet(onDismissRequest = onClose, modifier = modifier) {
+                val s = LocalSpacing.current
+                Column(
+                    modifier = Modifier.padding(horizontal = s.lg).padding(bottom = s.lg),
+                    verticalArrangement = Arrangement.spacedBy(s.md),
+                ) {
+                    Text(
+                        stringResource(R.string.category_edit_title),
+                        style = MaterialTheme.typography.titleLarge,
                     )
-                },
-            ) { padding ->
-                Text(
-                    stringResource(R.string.category_edit_not_found),
-                    modifier = Modifier.padding(padding).padding(16.dp),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
+                    Text(
+                        stringResource(R.string.category_edit_not_found),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
             }
-            return
         }
         is CategoryEditUiState.Ready -> {
             CategoryEditForm(
@@ -109,39 +98,53 @@ private fun CategoryEditForm(
     onClose: () -> Unit,
 ) {
     val monthLabel = remember(initial.month) {
-        runCatching { YearMonth.parse(initial.month).format(monthFormatter) }.getOrDefault(initial.month)
+        runCatching { YearMonth.parse(initial.month).format(monthFormatter) }
+            .getOrDefault(initial.month)
     }
 
     var nameText by remember(initial.id) { mutableStateOf(initial.name) }
-    var targetText by remember(initial.id) { mutableStateOf(formatJodFromMilli(initial.monthlyTargetMilliJod)) }
+    var targetText by remember(initial.id) {
+        mutableStateOf(formatJodFromMilli(initial.monthlyTargetMilliJod))
+    }
     var excluded by remember(initial.id) { mutableStateOf(initial.excludedFromSpend) }
     var nameError by remember { mutableStateOf(false) }
     var targetError by remember { mutableStateOf(false) }
     var duplicateError by remember { mutableStateOf(false) }
+    var discardOpen by remember { mutableStateOf(false) }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text(stringResource(R.string.category_edit_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onClose) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(android.R.string.cancel),
-                        )
-                    }
-                },
-            )
+    val isDirty = nameText != initial.name ||
+        targetText != formatJodFromMilli(initial.monthlyTargetMilliJod) ||
+        excluded != initial.excludedFromSpend
+
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val s = LocalSpacing.current
+
+    fun closeSheet() {
+        scope.launch {
+            sheetState.hide()
+            onClose()
+        }
+    }
+
+    BudgetModalBottomSheet(
+        onDismissRequest = {
+            if (isDirty) discardOpen = true else closeSheet()
         },
-    ) { padding ->
+        modifier = modifier,
+        sheetState = sheetState,
+    ) {
         Column(
             modifier = Modifier
-                .padding(padding)
-                .padding(16.dp)
+                .padding(horizontal = s.lg)
+                .padding(bottom = s.lg)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(s.md),
         ) {
+            Text(
+                stringResource(R.string.category_edit_title),
+                style = MaterialTheme.typography.titleLarge,
+            )
             Text(
                 stringResource(R.string.category_edit_month_line, monthLabel),
                 style = MaterialTheme.typography.bodyMedium,
@@ -193,11 +196,12 @@ private fun CategoryEditForm(
                 )
                 Switch(checked = excluded, onCheckedChange = { excluded = it })
             }
-            Button(
+            BudgetButton(
+                label = stringResource(R.string.category_edit_save),
                 onClick = {
                     viewModel.save(nameText, targetText, excluded) { result ->
                         when (result) {
-                            CategoryEditSaveResult.Success -> onClose()
+                            CategoryEditSaveResult.Success -> closeSheet()
                             CategoryEditSaveResult.InvalidName -> nameError = true
                             CategoryEditSaveResult.InvalidAmount -> targetError = true
                             CategoryEditSaveResult.DuplicateName -> duplicateError = true
@@ -205,9 +209,17 @@ private fun CategoryEditForm(
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.category_edit_save))
-            }
+            )
         }
+    }
+
+    if (discardOpen) {
+        DiscardConfirmDialog(
+            onDiscard = {
+                discardOpen = false
+                closeSheet()
+            },
+            onCancel = { discardOpen = false },
+        )
     }
 }
