@@ -9,15 +9,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import com.anasexpenses.budget.ui.components.BudgetBottomNav
+import com.anasexpenses.budget.ui.components.BudgetNavItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -50,8 +48,6 @@ import com.anasexpenses.budget.ui.onboarding.OnboardingScreen
 import com.anasexpenses.budget.ui.root.RootUiState
 import com.anasexpenses.budget.ui.root.RootViewModel
 import com.anasexpenses.budget.ui.theme.BudgetTheme
-import com.anasexpenses.budget.ui.tour.FirstLaunchTourOverlay
-import com.anasexpenses.budget.ui.tour.FirstLaunchTourViewModel
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -96,8 +92,6 @@ private fun BudgetAppEntry() {
 @Composable
 private fun BudgetRootScaffold() {
     val navController = rememberNavController()
-    val tourVm: FirstLaunchTourViewModel = hiltViewModel()
-    val tourCompleted by tourVm.tourCompleted.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val activity = context as ComponentActivity
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -117,50 +111,49 @@ private fun BudgetRootScaffold() {
         onDispose { lifecycle.removeObserver(o) }
     }
 
+    val homeLabel = stringResource(R.string.nav_home)
+    val transactionsLabel = stringResource(R.string.nav_transactions)
+    val settingsLabel = stringResource(R.string.nav_settings)
+
+    fun navigateTopLevel(route: String) {
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         bottomBar = {
-            NavigationBar {
-                NavigationBarItem(
-                    icon = { Icon(Icons.Default.Home, contentDescription = null) },
-                    label = { Text(stringResource(R.string.nav_home)) },
-                    selected = currentDestination?.hierarchy?.any { it.route == Route.Home.route } == true,
-                    onClick = {
-                        navController.navigate(Route.Home.route) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
-                )
-                NavigationBarItem(
-                    icon = { Icon(Icons.Default.List, contentDescription = null) },
-                    label = { Text(stringResource(R.string.nav_transactions)) },
-                    selected = currentDestination?.route?.let { r ->
-                        r == Route.Transactions.route ||
-                            r.startsWith("transactions/category/")
-                    } == true,
-                    onClick = {
-                        navController.navigate(Route.Transactions.route) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
-                )
-                NavigationBarItem(
-                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                    label = { Text(stringResource(R.string.nav_settings)) },
-                    selected = currentDestination?.hierarchy?.any { it.route == Route.Settings.route } == true,
-                    onClick = {
-                        navController.navigate(Route.Settings.route) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
-                )
-            }
+            BudgetBottomNav(
+                items = listOf(
+                    BudgetNavItem(
+                        icon = Icons.Default.Home,
+                        iconContentDescription = homeLabel,
+                        label = homeLabel,
+                        selected = currentDestination?.hierarchy?.any { it.route == Route.Home.route } == true,
+                        onClick = { navigateTopLevel(Route.Home.route) },
+                    ),
+                    BudgetNavItem(
+                        icon = Icons.AutoMirrored.Filled.List,
+                        iconContentDescription = transactionsLabel,
+                        label = transactionsLabel,
+                        selected = currentDestination?.route?.let { r ->
+                            r == Route.Transactions.route ||
+                                r.startsWith("transactions/category/")
+                        } == true,
+                        onClick = { navigateTopLevel(Route.Transactions.route) },
+                    ),
+                    BudgetNavItem(
+                        icon = Icons.Default.Settings,
+                        iconContentDescription = settingsLabel,
+                        label = settingsLabel,
+                        selected = currentDestination?.hierarchy?.any { it.route == Route.Settings.route } == true,
+                        onClick = { navigateTopLevel(Route.Settings.route) },
+                    ),
+                ),
+            )
         },
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding)) {
@@ -228,12 +221,6 @@ private fun BudgetRootScaffold() {
             ) {
                 CategoryEditScreen(onClose = { navController.popBackStack() })
             }
-            }
-            if (!tourCompleted) {
-                FirstLaunchTourOverlay(
-                    navController = navController,
-                    onFinish = { tourVm.markTourCompleted() },
-                )
             }
         }
     }
