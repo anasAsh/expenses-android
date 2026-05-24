@@ -117,6 +117,9 @@ class TransactionEditViewModel @Inject constructor(
                         if (entity.confidence >= PrdConstants.CONFIDENCE_AUTO_MIN) TxStatus.AUTO else TxStatus.NEEDS_REVIEW
                     }
                 }
+                TxStatus.NEEDS_REVIEW -> {
+                    if (entity.source == TxSource.MANUAL) TxStatus.MANUAL else TxStatus.AUTO
+                }
                 else -> entity.status
             }
         }
