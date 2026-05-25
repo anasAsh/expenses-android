@@ -14,10 +14,10 @@ interface AlertEventDao {
     @Query(
         """
         SELECT COUNT(*) FROM alert_events
-        WHERE category_id = :categoryId AND month = :month AND threshold_type = :thresholdType
+        WHERE category_id = :categoryId AND cycle_id = :cycleId AND threshold_type = :thresholdType
         """,
     )
-    suspend fun countFor(categoryId: Long, month: String, thresholdType: String): Int
+    suspend fun countFor(categoryId: Long, cycleId: Long, thresholdType: String): Int
 
     @Query("DELETE FROM alert_events WHERE category_id = :categoryId")
     suspend fun deleteByCategoryId(categoryId: Long)

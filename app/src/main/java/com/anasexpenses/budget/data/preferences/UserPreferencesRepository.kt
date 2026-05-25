@@ -4,12 +4,11 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import com.anasexpenses.budget.domain.time.BudgetCycle
-import java.time.LocalDate
-import java.time.YearMonth
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -27,42 +26,34 @@ class UserPreferencesRepository @Inject constructor(
     private object Keys {
         val onboardingComplete = booleanPreferencesKey("onboarding_complete")
         val smsPermissionSkipped = booleanPreferencesKey("sms_permission_skipped")
-        val selectedYearMonth = stringPreferencesKey("selected_year_month")
+        val selectedCycleId = longPreferencesKey("selected_cycle_id")
+
+        // Legacy: read-only after the v1→v2 migration so it can compute cycle ranges. Never written.
         val budgetCycleStartDay = intPreferencesKey("budget_cycle_start_day")
+
         val dailyBackupTreeUri = stringPreferencesKey("daily_backup_tree_uri")
         val firstLaunchTourCompleted = booleanPreferencesKey("first_launch_tour_completed")
     }
 
     /**
-     * Which calendar day each budget month begins (1–28). Spending for labeled month YYYY-MM runs from that
-     * day through the day before the same calendar day next month.
+     * The legacy "budget month start day" preference. Used **only** by [Migration1to2] to map the
+     * old `categories.month` column to a cycle's epoch-day range. Runtime code must use cycles.
      */
-    val budgetCycleStartDay: Flow<Int> = store.data
+    val legacyCycleStartDay: Flow<Int> = store.data
         .map { prefs ->
             BudgetCycle.clampStartDay(prefs[Keys.budgetCycleStartDay] ?: BudgetCycle.MIN_START_DAY)
         }
         .distinctUntilChanged()
 
-    suspend fun setBudgetCycleStartDay(day: Int) {
-        val clamped = BudgetCycle.clampStartDay(day)
-        store.edit { prefs ->
-            prefs[Keys.budgetCycleStartDay] = clamped
-            val ym = BudgetCycle.labeledYearMonthForDate(LocalDate.now(), clamped)
-            prefs[Keys.selectedYearMonth] = ym.toString()
-        }
-    }
-
-    /** Budget UI month (Home + Transactions). Defaults to labeled month for today using [budgetCycleStartDay]. */
-    val selectedMonth: Flow<YearMonth> = store.data
-        .map { prefs ->
-            val parsed = prefs[Keys.selectedYearMonth]?.let { runCatching { YearMonth.parse(it) }.getOrNull() }
-            val cycle = BudgetCycle.clampStartDay(prefs[Keys.budgetCycleStartDay] ?: BudgetCycle.MIN_START_DAY)
-            parsed ?: BudgetCycle.labeledYearMonthForDate(LocalDate.now(), cycle)
-        }
+    /** The cycle the UI is currently focused on, or null when none has been picked yet. */
+    val selectedCycleId: Flow<Long?> = store.data
+        .map { prefs -> prefs[Keys.selectedCycleId] }
         .distinctUntilChanged()
 
-    suspend fun setSelectedMonth(month: YearMonth) {
-        store.edit { it[Keys.selectedYearMonth] = month.toString() }
+    suspend fun setSelectedCycleId(id: Long?) {
+        store.edit { prefs ->
+            if (id == null) prefs.remove(Keys.selectedCycleId) else prefs[Keys.selectedCycleId] = id
+        }
     }
 
     val onboardingComplete: Flow<Boolean> = store.data.map { it[Keys.onboardingComplete] ?: false }

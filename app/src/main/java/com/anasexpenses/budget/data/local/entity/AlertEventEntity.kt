@@ -9,7 +9,7 @@ import androidx.room.PrimaryKey
     tableName = "alert_events",
     indices = [
         Index(
-            value = ["category_id", "month", "threshold_type"],
+            value = ["category_id", "cycle_id", "threshold_type"],
             unique = true,
         ),
     ],
@@ -17,7 +17,7 @@ import androidx.room.PrimaryKey
 data class AlertEventEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     @ColumnInfo(name = "category_id") val categoryId: Long,
-    val month: String,
+    @ColumnInfo(name = "cycle_id") val cycleId: Long,
     @ColumnInfo(name = "threshold_type") val thresholdType: String,
     @ColumnInfo(name = "sent_at_epoch_millis") val sentAtEpochMillis: Long,
 )

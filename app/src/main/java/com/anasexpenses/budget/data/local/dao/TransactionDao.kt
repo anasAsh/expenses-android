@@ -94,4 +94,19 @@ interface TransactionDao {
         """,
     )
     suspend fun clearCategoryAssignments(categoryId: Long, now: Long): Int
+
+    @Query(
+        """
+        UPDATE transactions SET category_id = :newId, updated_at_epoch_millis = :now
+        WHERE category_id = :oldId
+          AND date_epoch_day >= :startEpochDay AND date_epoch_day <= :endEpochDay
+        """,
+    )
+    suspend fun relinkCategoryInRange(
+        oldId: Long,
+        newId: Long,
+        startEpochDay: Long,
+        endEpochDay: Long,
+        now: Long,
+    ): Int
 }

@@ -13,11 +13,11 @@ interface CategoryDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: CategoryEntity): Long
 
-    @Query("SELECT * FROM categories WHERE month = :month ORDER BY name ASC")
-    fun observeByMonth(month: String): Flow<List<CategoryEntity>>
+    @Query("SELECT * FROM categories WHERE cycle_id = :cycleId ORDER BY name ASC")
+    fun observeByCycle(cycleId: Long): Flow<List<CategoryEntity>>
 
-    @Query("SELECT * FROM categories WHERE month = :month ORDER BY name ASC")
-    suspend fun getByMonth(month: String): List<CategoryEntity>
+    @Query("SELECT * FROM categories WHERE cycle_id = :cycleId ORDER BY name ASC")
+    suspend fun getByCycle(cycleId: Long): List<CategoryEntity>
 
     @Query("SELECT * FROM categories WHERE id = :id")
     suspend fun getById(id: Long): CategoryEntity?
@@ -31,13 +31,13 @@ interface CategoryDao {
     @Query(
         """
         SELECT COALESCE(SUM(monthly_target_milli_jod), 0) FROM categories
-        WHERE month = :month AND excluded_from_spend = 0
+        WHERE cycle_id = :cycleId AND excluded_from_spend = 0
         """,
     )
-    suspend fun sumTargetsIncludedForMonth(month: String): Long
+    suspend fun sumTargetsIncludedForCycle(cycleId: Long): Long
 
-    @Query("DELETE FROM categories WHERE month = :month")
-    suspend fun deleteMonth(month: String)
+    @Query("DELETE FROM categories WHERE cycle_id = :cycleId")
+    suspend fun deleteByCycle(cycleId: Long)
 
     @Query("DELETE FROM categories WHERE id = :id")
     suspend fun deleteById(id: Long)
