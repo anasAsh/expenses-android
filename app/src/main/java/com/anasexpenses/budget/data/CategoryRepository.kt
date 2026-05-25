@@ -5,46 +5,46 @@ import com.anasexpenses.budget.alerts.BudgetAlertCoordinator
 import com.anasexpenses.budget.data.local.BudgetDatabase
 import com.anasexpenses.budget.data.local.dao.AlertEventDao
 import com.anasexpenses.budget.data.local.dao.CategoryDao
+import com.anasexpenses.budget.data.local.dao.CycleDao
 import com.anasexpenses.budget.data.local.dao.RuleDao
 import com.anasexpenses.budget.data.local.dao.TransactionDao
 import com.anasexpenses.budget.data.local.entity.CategoryEntity
+import com.anasexpenses.budget.data.local.entity.CycleEntity
 import com.anasexpenses.budget.data.local.entity.RuleEntity
 import com.anasexpenses.budget.data.local.entity.RuleSource
-import com.anasexpenses.budget.data.preferences.UserPreferencesRepository
 import com.anasexpenses.budget.domain.category.DefaultCategorySeeds
 import com.anasexpenses.budget.domain.merchant.MerchantRuleSeeds
-import java.time.YearMonth
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.flow.first
 
 @Singleton
 class CategoryRepository @Inject constructor(
     private val db: BudgetDatabase,
     private val categoryDao: CategoryDao,
+    private val cycleDao: CycleDao,
     private val transactionDao: TransactionDao,
     private val alertEventDao: AlertEventDao,
     private val ruleDao: RuleDao,
-    private val userPreferencesRepository: UserPreferencesRepository,
     private val alertCoordinator: BudgetAlertCoordinator,
 ) {
-    fun observeMonth(month: String) = categoryDao.observeByMonth(month)
+    fun observeCycle(cycleId: Long) = categoryDao.observeByCycle(cycleId)
 
     suspend fun getById(id: Long): CategoryEntity? = categoryDao.getById(id)
 
-    suspend fun getByMonth(month: String): List<CategoryEntity> = categoryDao.getByMonth(month)
+    suspend fun getByCycle(cycleId: Long): List<CategoryEntity> = categoryDao.getByCycle(cycleId)
 
     /**
-     * If [month] has no categories yet, inserts [DefaultCategorySeeds] once. Safe to call repeatedly.
+     * If [cycleId]'s cycle has no categories yet, inserts [DefaultCategorySeeds] once.
+     * Safe to call repeatedly.
      */
-    suspend fun ensureDefaultCategoriesForMonth(monthKey: String) {
-        if (categoryDao.getByMonth(monthKey).isNotEmpty()) return
+    suspend fun ensureDefaultCategoriesForCycle(cycleId: Long) {
+        if (categoryDao.getByCycle(cycleId).isNotEmpty()) return
         val now = System.currentTimeMillis()
         db.withTransaction {
             for (row in DefaultCategorySeeds.rows) {
                 categoryDao.insert(
                     CategoryEntity(
-                        month = monthKey,
+                        cycleId = cycleId,
                         name = row.name,
                         monthlyTargetMilliJod = row.monthlyTargetMilliJod,
                         excludedFromSpend = row.excludedFromSpend,
@@ -53,16 +53,16 @@ class CategoryRepository @Inject constructor(
                 )
             }
         }
-        alertCoordinator.refreshAlerts(YearMonth.parse(monthKey))
+        alertCoordinator.refreshAlerts(cycleId)
     }
 
     /**
-     * Inserts or replaces merchant rules for [MerchantRuleSeeds] against categories in [monthKey]
-     * matched by **exact** category name. Skips a seed if that category name is missing in the month.
-     * Idempotent per token ([RuleDao.insertReplace]).
+     * Inserts or replaces merchant rules for [MerchantRuleSeeds] against categories in [cycleId]
+     * matched by **exact** category name. Skips a seed if that category name is missing in the
+     * cycle. Idempotent per token ([RuleDao.insertReplace]).
      */
-    suspend fun ensureMerchantRuleSeedsForMonth(monthKey: String) {
-        val cats = categoryDao.getByMonth(monthKey)
+    suspend fun ensureMerchantRuleSeedsForCycle(cycleId: Long) {
+        val cats = categoryDao.getByCycle(cycleId)
         val idByName = cats.associateBy({ it.name }, { it.id })
         val now = System.currentTimeMillis()
         for ((token, defaultCategoryName) in MerchantRuleSeeds.pairs) {
@@ -79,13 +79,13 @@ class CategoryRepository @Inject constructor(
     }
 
     suspend fun addCategory(
-        month: String,
+        cycleId: Long,
         name: String,
         monthlyTargetMilliJod: Long,
         excludedFromSpend: Boolean,
     ): Long {
         val entity = CategoryEntity(
-            month = month,
+            cycleId = cycleId,
             name = name,
             monthlyTargetMilliJod = monthlyTargetMilliJod,
             excludedFromSpend = excludedFromSpend,
@@ -96,19 +96,18 @@ class CategoryRepository @Inject constructor(
 
     suspend fun updateCategory(entity: CategoryEntity) {
         categoryDao.update(entity)
-        alertCoordinator.refreshAlerts(YearMonth.parse(entity.month))
+        alertCoordinator.refreshAlerts(entity.cycleId)
     }
 
-    suspend fun sumIncludedTargetsMilli(month: String): Long =
-        categoryDao.sumTargetsIncludedForMonth(month)
+    suspend fun sumIncludedTargetsMilli(cycleId: Long): Long =
+        categoryDao.sumTargetsIncludedForCycle(cycleId)
 
     /**
-     * Removes the category and clears its id on **all** transactions (any month).
+     * Removes the category and clears its id on **all** transactions (any cycle).
      * Drops merchant rules and alert history rows for this category id.
      */
     suspend fun deleteCategory(categoryId: Long) {
         val cat = categoryDao.getById(categoryId) ?: return
-        val ymCat = YearMonth.parse(cat.month)
         val now = System.currentTimeMillis()
         db.withTransaction {
             transactionDao.clearCategoryAssignments(categoryId, now)
@@ -116,30 +115,99 @@ class CategoryRepository @Inject constructor(
             ruleDao.deleteByCategoryId(categoryId)
             categoryDao.deleteById(categoryId)
         }
-        alertCoordinator.refreshAlerts(ymCat)
-        val ymSelected = userPreferencesRepository.selectedMonth.first()
-        if (ymSelected != ymCat) {
-            alertCoordinator.refreshAlerts(ymSelected)
-        }
+        alertCoordinator.refreshAlerts(cat.cycleId)
     }
 
-    /** Prefill empty month from previous month (PRD §4.6). */
-    suspend fun rolloverFromPreviousMonth(targetMonth: YearMonth) {
-        val key = targetMonth.toString()
-        if (categoryDao.getByMonth(key).isNotEmpty()) return
-        val prev = targetMonth.minusMonths(1)
-        val prevRows = categoryDao.getByMonth(prev.toString())
-        val now = System.currentTimeMillis()
-        for (c in prevRows) {
-            categoryDao.insert(
-                CategoryEntity(
-                    month = key,
-                    name = c.name,
-                    monthlyTargetMilliJod = c.monthlyTargetMilliJod,
-                    excludedFromSpend = c.excludedFromSpend,
-                    createdAtEpochMillis = now,
-                ),
+    /**
+     * Whether the cycle immediately before [targetCycleId] has any categories. UI uses this to
+     * enable/disable the "Copy from last cycle" affordances.
+     */
+    suspend fun previousCycleHasCategories(targetCycleId: Long): Boolean {
+        val target = cycleDao.getById(targetCycleId) ?: return false
+        val prev = cycleDao.getPrevious(target.startEpochDay) ?: return false
+        return categoryDao.getByCycle(prev.id).isNotEmpty()
+    }
+
+    /**
+     * Explicit "Copy from last cycle" action. Always runs as a destructive replace: deletes the
+     * target cycle's categories, inserts copies from the immediately-preceding cycle, and re-links
+     * any in-cycle transactions whose category id matched a deleted row by name. Categories that
+     * don't exist in the source cycle are dropped (their transactions are left orphaned with
+     * [com.anasexpenses.budget.data.local.entity.TransactionEntity.categoryId] dangling — the UI
+     * treats those as uncategorized).
+     */
+    suspend fun copyCategoriesFromPreviousCycle(targetCycleId: Long): CopyResult {
+        val target = cycleDao.getById(targetCycleId) ?: return EmptyCopyResult
+        val source = cycleDao.getPrevious(target.startEpochDay) ?: return EmptyCopyResult
+        val sourceRows = categoryDao.getByCycle(source.id)
+        if (sourceRows.isEmpty()) {
+            return CopyResult(
+                sourceCycleId = source.id,
+                copiedCount = 0,
+                replacedExistingCount = 0,
+                relinkedTransactionCount = 0,
             )
         }
+
+        val now = System.currentTimeMillis()
+        var relinked = 0
+        var replacedExisting = 0
+        db.withTransaction {
+            val existingByName: Map<String, Long> =
+                categoryDao.getByCycle(targetCycleId).associate { it.name to it.id }
+            replacedExisting = existingByName.size
+
+            categoryDao.deleteByCycle(targetCycleId)
+
+            val newByName = HashMap<String, Long>(sourceRows.size)
+            for (c in sourceRows) {
+                val newId = categoryDao.insert(
+                    CategoryEntity(
+                        cycleId = targetCycleId,
+                        name = c.name,
+                        monthlyTargetMilliJod = c.monthlyTargetMilliJod,
+                        excludedFromSpend = c.excludedFromSpend,
+                        createdAtEpochMillis = now,
+                    ),
+                )
+                newByName[c.name] = newId
+            }
+
+            for ((name, oldId) in existingByName) {
+                val newId = newByName[name] ?: continue
+                if (newId == oldId) continue
+                relinked += transactionDao.relinkCategoryInRange(
+                    oldId = oldId,
+                    newId = newId,
+                    startEpochDay = target.startEpochDay,
+                    endEpochDay = target.endEpochDay,
+                    now = now,
+                )
+            }
+        }
+
+        alertCoordinator.refreshAlerts(targetCycleId)
+
+        return CopyResult(
+            sourceCycleId = source.id,
+            copiedCount = sourceRows.size,
+            replacedExistingCount = replacedExisting,
+            relinkedTransactionCount = relinked,
+        )
     }
+
+    private val EmptyCopyResult = CopyResult(
+        sourceCycleId = -1L,
+        copiedCount = 0,
+        replacedExistingCount = 0,
+        relinkedTransactionCount = 0,
+    )
 }
+
+/** Result of [CategoryRepository.copyCategoriesFromPreviousCycle] for UI feedback. */
+data class CopyResult(
+    val sourceCycleId: Long,
+    val copiedCount: Int,
+    val replacedExistingCount: Int,
+    val relinkedTransactionCount: Int,
+)

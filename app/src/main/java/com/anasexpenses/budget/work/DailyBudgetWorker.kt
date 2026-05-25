@@ -4,9 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import com.anasexpenses.budget.domain.time.BudgetCycle
 import dagger.hilt.android.EntryPointAccessors
-import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 
 /** Daily refresh for predictive alerts and missed thresholds (PRD §9). */
@@ -20,9 +18,10 @@ class DailyBudgetWorker(
             applicationContext,
             BudgetWorkerEntryPoint::class.java,
         )
-        val cycleStartDay = ep.userPreferencesRepository().budgetCycleStartDay.first()
-        val ym = BudgetCycle.labeledYearMonthForDate(LocalDate.now(), cycleStartDay)
-        ep.budgetAlertCoordinator().refreshAlerts(ym)
+        val current = ep.cycleRepository().getCurrent()
+        if (current != null) {
+            ep.budgetAlertCoordinator().refreshAlerts(current.id)
+        }
         val backupTreeUri = ep.userPreferencesRepository().dailyBackupTreeUri.first()
         if (!backupTreeUri.isNullOrBlank()) {
             val backupOk = runCatching {

@@ -2,40 +2,36 @@ package com.anasexpenses.budget.alerts
 
 import com.anasexpenses.budget.data.local.dao.AlertEventDao
 import com.anasexpenses.budget.data.local.dao.CategoryDao
+import com.anasexpenses.budget.data.local.dao.CycleDao
 import com.anasexpenses.budget.data.local.dao.TransactionDao
 import com.anasexpenses.budget.data.local.entity.AlertEventEntity
 import com.anasexpenses.budget.data.local.entity.AlertThresholdType
-import com.anasexpenses.budget.data.preferences.UserPreferencesRepository
+import com.anasexpenses.budget.data.local.entity.CycleEntity
 import com.anasexpenses.budget.domain.alerts.PredictiveEvaluator
 import com.anasexpenses.budget.domain.alerts.SmallCategoryGate
-import com.anasexpenses.budget.domain.time.BudgetCycle
 import com.anasexpenses.budget.notifications.BudgetNotificationHelper
 import java.time.LocalDate
-import java.time.YearMonth
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.flow.first
 
 @Singleton
 class BudgetAlertCoordinator @Inject constructor(
     private val categoryDao: CategoryDao,
+    private val cycleDao: CycleDao,
     private val transactionDao: TransactionDao,
     private val alertEventDao: AlertEventDao,
     private val notifications: BudgetNotificationHelper,
-    private val userPreferencesRepository: UserPreferencesRepository,
 ) {
 
-    suspend fun refreshAlerts(month: YearMonth) {
-        val cycleStartDay = userPreferencesRepository.budgetCycleStartDay.first()
-        evaluateThresholds(month, cycleStartDay)
-        evaluatePredictive(month, cycleStartDay)
+    suspend fun refreshAlerts(cycleId: Long) {
+        val cycle = cycleDao.getById(cycleId) ?: return
+        evaluateThresholds(cycle)
+        evaluatePredictive(cycle)
     }
 
-    private suspend fun evaluateThresholds(month: YearMonth, cycleStartDay: Int) {
-        val monthStr = month.toString()
-        val totalBudgetMilli = categoryDao.sumTargetsIncludedForMonth(monthStr)
-        val range = BudgetCycle.epochDayRangeInclusive(month, cycleStartDay)
-        val top = categoryDao.getByMonth(monthStr)
+    private suspend fun evaluateThresholds(cycle: CycleEntity) {
+        val totalBudgetMilli = categoryDao.sumTargetsIncludedForCycle(cycle.id)
+        val top = categoryDao.getByCycle(cycle.id)
             .filter { !it.excludedFromSpend }
             .sortedByDescending { it.monthlyTargetMilliJod }
             .take(5)
@@ -47,7 +43,9 @@ class BudgetAlertCoordinator @Inject constructor(
             if (target <= 0L) continue
             if (SmallCategoryGate.shouldSuppressPush(target, totalBudgetMilli)) continue
 
-            val spent = transactionDao.sumSignedMilliJodForCategoryInRange(c.id, range.first, range.last) ?: 0L
+            val spent = transactionDao.sumSignedMilliJodForCategoryInRange(
+                c.id, cycle.startEpochDay, cycle.endEpochDay,
+            ) ?: 0L
 
             val tiers = listOf(
                 Triple(AlertThresholdType.T100, 100L, "Budget exceeded"),
@@ -56,18 +54,18 @@ class BudgetAlertCoordinator @Inject constructor(
             )
             for ((type, pct, tierTitle) in tiers) {
                 if (spent * 100L < target * pct) continue
-                if (alertEventDao.countFor(c.id, monthStr, type) > 0) continue
+                if (alertEventDao.countFor(c.id, cycle.id, type) > 0) continue
 
                 alertEventDao.insert(
                     AlertEventEntity(
                         categoryId = c.id,
-                        month = monthStr,
+                        cycleId = cycle.id,
                         thresholdType = type,
                         sentAtEpochMillis = System.currentTimeMillis(),
                     ),
                 )
                 val body = "${c.name}: spent ${spent / 1000.0} / ${target / 1000.0} JOD"
-                val notifId = stableNotifId(c.id, monthStr, type)
+                val notifId = stableNotifId(c.id, cycle.id, type)
                 pendingAlerts.add(Triple(notifId, tierTitle, body))
             }
         }
@@ -80,53 +78,53 @@ class BudgetAlertCoordinator @Inject constructor(
             }
             else -> {
                 val pairs = pendingAlerts.map { it.second to it.third }
-                notifications.showBudgetAlertDigest(monthStr, pairs)
+                notifications.showBudgetAlertDigest("cycle-${cycle.id}", pairs)
             }
         }
     }
 
-    private suspend fun evaluatePredictive(month: YearMonth, cycleStartDay: Int) {
-        val today = LocalDate.now()
-        if (BudgetCycle.labeledYearMonthForDate(today, cycleStartDay) != month) return
-        val monthStr = month.toString()
-        val totalBudgetMilli = categoryDao.sumTargetsIncludedForMonth(monthStr)
-        val range = BudgetCycle.epochDayRangeInclusive(month, cycleStartDay)
-        val top = categoryDao.getByMonth(monthStr)
+    private suspend fun evaluatePredictive(cycle: CycleEntity) {
+        val today = LocalDate.now().toEpochDay()
+        if (today !in cycle.startEpochDay..cycle.endEpochDay) return
+        val totalBudgetMilli = categoryDao.sumTargetsIncludedForCycle(cycle.id)
+        val top = categoryDao.getByCycle(cycle.id)
             .filter { !it.excludedFromSpend }
             .sortedByDescending { it.monthlyTargetMilliJod }
             .take(5)
 
-        val dayOfCycle = BudgetCycle.dayOfCycle(today, month, cycleStartDay) ?: return
-        val dim = BudgetCycle.daysInCycle(month, cycleStartDay)
+        val dayOfCycle = (today - cycle.startEpochDay + 1L).toInt()
+        val daysInCycle = (cycle.endEpochDay - cycle.startEpochDay + 1L).toInt().coerceAtLeast(1)
 
         for (c in top) {
             val target = c.monthlyTargetMilliJod
             if (target <= 0L) continue
             if (SmallCategoryGate.shouldSuppressPush(target, totalBudgetMilli)) continue
 
-            val spent = transactionDao.sumSignedMilliJodForCategoryInRange(c.id, range.first, range.last) ?: 0L
-            val projected = PredictiveEvaluator.projectedMonthEndSpend(spent, dayOfCycle, dim)
+            val spent = transactionDao.sumSignedMilliJodForCategoryInRange(
+                c.id, cycle.startEpochDay, cycle.endEpochDay,
+            ) ?: 0L
+            val projected = PredictiveEvaluator.projectedMonthEndSpend(spent, dayOfCycle, daysInCycle)
             if (!PredictiveEvaluator.exceedsPredictiveThreshold(projected, target)) continue
-            if (alertEventDao.countFor(c.id, monthStr, AlertThresholdType.PREDICTIVE) > 0) continue
+            if (alertEventDao.countFor(c.id, cycle.id, AlertThresholdType.PREDICTIVE) > 0) continue
 
             alertEventDao.insert(
                 AlertEventEntity(
                     categoryId = c.id,
-                    month = monthStr,
+                    cycleId = cycle.id,
                     thresholdType = AlertThresholdType.PREDICTIVE,
                     sentAtEpochMillis = System.currentTimeMillis(),
                 ),
             )
             notifications.showBudgetAlert(
-                notificationId = stableNotifId(c.id, monthStr, AlertThresholdType.PREDICTIVE),
+                notificationId = stableNotifId(c.id, cycle.id, AlertThresholdType.PREDICTIVE),
                 title = "Spending pace",
-                body = "${c.name}: at this pace you may exceed budget this month.",
+                body = "${c.name}: at this pace you may exceed budget this cycle.",
             )
         }
     }
 
-    private fun stableNotifId(categoryId: Long, month: String, thresholdType: String): Int {
-        val raw = categoryId xor month.hashCode().toLong() xor thresholdType.hashCode().toLong()
+    private fun stableNotifId(categoryId: Long, cycleId: Long, thresholdType: String): Int {
+        val raw = categoryId xor cycleId xor thresholdType.hashCode().toLong()
         return (raw and 0x7fff_ffffL).toInt()
     }
 }
