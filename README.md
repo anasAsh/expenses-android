@@ -1,6 +1,17 @@
 # Anas Expenses
 
-Android budget tracker (spec: [Budget_Tracker_PRD.md](Budget_Tracker_PRD.md), architecture: [ARCHITECTURE.md](ARCHITECTURE.md), contributor/agent notes: [CLAUDE.md](CLAUDE.md)).
+Android budget tracker (spec: [Budget_Tracker_PRD.md](Budget_Tracker_PRD.md), architecture: [ARCHITECTURE.md](ARCHITECTURE.md), contributor/agent notes: [CLAUDE.md](CLAUDE.md), release history: [CHANGELOG.md](CHANGELOG.md)).
+
+## Concepts
+
+- **Cycle** — a user-defined budget period with explicit `start_epoch_day` and `end_epoch_day`. Categories and budget targets belong to a cycle. Cycles never overlap; starting a new one auto-closes the previous at `newStart − 1`. There is no "calendar month" / "cycle start day" anymore.
+- **Categories** — bound to a cycle. The Home **Copy from last cycle** action seeds the current cycle from the immediately-preceding one and re-links any in-cycle transactions by name.
+- **Transactions** — keyed by `date_epoch_day`; the cycle they belong to is resolved at query time from the date.
+
+## Cycle UX entry points
+
+- **Settings → Active cycle** shows the open cycle and a **Start a new cycle** dialog (pick start + end dates).
+- **Home → cycle label** opens the cycle picker. Each row has a pencil icon to **edit** start/end (or delete the cycle when more than one exists).
 
 ## Build
 
