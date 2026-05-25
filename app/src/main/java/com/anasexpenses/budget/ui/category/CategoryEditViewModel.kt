@@ -73,7 +73,7 @@ class CategoryEditViewModel @Inject constructor(
                 onResult(CategoryEditSaveResult.InvalidName)
                 return@launch
             }
-            val dup = categoryRepository.getByMonth(current.month).any {
+            val dup = categoryRepository.getByCycle(current.cycleId).any {
                 it.id != categoryId && it.name.trim().equals(n, ignoreCase = true)
             }
             if (dup) {

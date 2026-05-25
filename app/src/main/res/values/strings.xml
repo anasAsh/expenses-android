@@ -14,7 +14,7 @@
     <string name="placeholder_home">Budget overview — coming soon.</string>
 
     <!-- Home bento tiles (Phase 2) -->
-    <string name="home_summary_tile_title">Spent this month</string>
+    <string name="home_summary_tile_title">Spent this cycle</string>
     <string name="home_summary_on_pace">On pace</string>
     <string name="home_summary_over_pace">Over pace</string>
     <string name="home_summary_chart_cd">Spent %1$.3f of %2$.3f JOD this cycle.</string>
@@ -80,6 +80,7 @@
     <string name="category_edit_title">Edit category</string>
     <string name="category_edit_save">Save</string>
     <string name="category_edit_month_line">Budget month: %1$s</string>
+    <string name="category_edit_cycle_line">Cycle: %1$s</string>
     <string name="category_edit_not_found">This category no longer exists.</string>
     <string name="category_excluded_label">Exclude from spend totals (e.g. transfers)</string>
     <string name="onboarding_finish">Start budgeting</string>
@@ -88,18 +89,29 @@
     <string name="onboarding_sms_continue_without_sms_hint">You can still add expenses manually, or allow SMS later in system settings.</string>
     <string name="onboarding_tap_start_budgeting_hint">Tap Start budgeting below to continue.</string>
 
-    <string name="home_title">This month</string>
+    <string name="home_title">This cycle</string>
+    <string name="home_no_cycle">No cycle</string>
     <string name="home_month_total_budget">Total budget: %1$s JOD</string>
     <string name="home_month_remaining">Remaining: %1$s JOD</string>
     <string name="home_month_over_budget">Over budget by: %1$s JOD</string>
-    <string name="home_month_budget_no_targets">Add category targets to see your monthly budget total.</string>
+    <string name="home_month_budget_no_targets">Add category targets to see your cycle budget total.</string>
     <string name="home_sms_permission_banner">Incoming bank SMS is not processed until SMS permission is allowed. Pasting a sample in Settings still works without it.</string>
-    <string name="home_month_picker_title">Budget month</string>
+    <string name="home_cycle_picker_title">Budget cycle</string>
+    <string name="cycle_active_pill">Active</string>
     <string name="home_share_summary">Share summary</string>
     <string name="home_share_chooser">Share budget summary</string>
     <string name="home_share_subject">Budget summary</string>
     <string name="home_unassigned_line">Unassigned spend: %1$s JOD</string>
     <string name="home_add_category">Add category</string>
+    <string name="home_copy_last_cycle">Copy from last cycle</string>
+    <string name="home_copy_empty_title">No categories yet</string>
+    <string name="home_copy_empty_body">Copy your categories from last cycle, or add new ones.</string>
+    <string name="home_copy_no_source">Last cycle has no categories yet.</string>
+    <string name="home_copy_result_added">Imported %1$d categories.</string>
+    <string name="home_copy_result_replaced">Imported %1$d · re-linked %2$d transactions.</string>
+    <string name="home_copy_replace_title">Replace this cycle\'s categories?</string>
+    <string name="home_copy_replace_body">Existing categories in %1$s will be replaced with last cycle\'s. Transactions will be re-linked to matching category names; categories that don\'t exist in last cycle will be removed.</string>
+    <string name="home_copy_replace_confirm">Replace</string>
     <string name="home_add_category_title">New category</string>
     <string name="home_delete_category_title">Delete category?</string>
     <string name="home_delete_category_body">Remove %1$s? All transactions that used this category (in any month) will become unassigned. Merchant rules pointing to this category will be removed.</string>
@@ -131,10 +143,25 @@
     <!-- Replace with your hosted privacy policy before Play release. -->
     <string name="privacy_policy_url">https://example.com/privacy</string>
     <string name="settings_title">Settings</string>
-    <string name="settings_budget_cycle_title">Budget month starts on</string>
-    <string name="settings_budget_cycle_help">Day 1: budgets follow calendar months. Days 2–28: the chosen month is your salary/budget month; that period starts on that day the previous calendar month and ends the day before that day in the labeled month (e.g. day 25 → May runs Apr 25–May 24). Only 1–28 are allowed.</string>
-    <string name="settings_budget_cycle_current">Current start day: %1$d</string>
-    <string name="settings_budget_cycle_open_menu">Choose day</string>
+    <string name="settings_active_cycle_title">Active cycle</string>
+    <string name="settings_active_cycle_range">%1$s → %2$s</string>
+    <string name="settings_active_cycle_none">No cycle yet — start one to track this period.</string>
+    <string name="cycle_start_new_title">Start a new cycle</string>
+    <string name="cycle_start_new_body">Pick when this cycle should end. The current cycle (if any) will close today.</string>
+    <string name="cycle_start_new_confirm">Start cycle</string>
+    <string name="cycle_start_new_start_label">Start date (YYYY-MM-DD)</string>
+    <string name="cycle_start_new_end_label">End date (YYYY-MM-DD)</string>
+    <string name="cycle_start_new_dates_invalid">Enter valid dates with end on or after start.</string>
+    <string name="cycle_edit_title">Edit cycle</string>
+    <string name="cycle_edit_save">Save</string>
+    <string name="cycle_edit_delete">Delete cycle</string>
+    <string name="cycle_edit_delete_confirm_title">Delete this cycle?</string>
+    <string name="cycle_edit_delete_confirm_body">Categories tied to this cycle will be removed; transactions remain.</string>
+    <string name="cycle_edit_delete_blocked">Can\'t delete the only cycle.</string>
+    <string name="cycle_edit_save_invalid">Enter valid dates with end on or after start.</string>
+    <string name="cycle_edit_save_failed">Couldn\'t save the cycle.</string>
+    <string name="cycle_start_new_done">Cycle started.</string>
+    <string name="cycle_start_new_failed">Couldn\'t start the cycle.</string>
     <string name="settings_categories_edit_title">Categories</string>
     <string name="settings_categories_edit_help">Edit names and monthly targets for the current budget month (same month as Home).</string>
     <string name="settings_category_budget_line">Monthly target %1$s JOD</string>

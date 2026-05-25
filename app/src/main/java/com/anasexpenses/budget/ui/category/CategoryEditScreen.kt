@@ -97,10 +97,7 @@ private fun CategoryEditForm(
     viewModel: CategoryEditViewModel,
     onClose: () -> Unit,
 ) {
-    val monthLabel = remember(initial.month) {
-        runCatching { YearMonth.parse(initial.month).format(monthFormatter) }
-            .getOrDefault(initial.month)
-    }
+    val cycleLabel = remember(initial.cycleId) { "#${initial.cycleId}" }
 
     var nameText by remember(initial.id) { mutableStateOf(initial.name) }
     var targetText by remember(initial.id) {
@@ -146,7 +143,7 @@ private fun CategoryEditForm(
                 style = MaterialTheme.typography.titleLarge,
             )
             Text(
-                stringResource(R.string.category_edit_month_line, monthLabel),
+                stringResource(R.string.category_edit_cycle_line, cycleLabel),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

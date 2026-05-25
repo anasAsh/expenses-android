@@ -7,14 +7,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -23,6 +26,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,7 +52,7 @@ import com.anasexpenses.budget.ui.components.Coachmark
 import com.anasexpenses.budget.ui.permissions.SmsBankPermissionBanner
 import com.anasexpenses.budget.ui.theme.LocalSpacing
 import com.anasexpenses.budget.ui.tour.FirstLaunchTourViewModel
-import java.time.YearMonth
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.launch
@@ -63,16 +68,25 @@ fun HomeScreen(
 ) {
     val rows by viewModel.rows.collectAsStateWithLifecycle()
     val tourCompleted by tourViewModel.tourCompleted.collectAsStateWithLifecycle()
-    val monthBudget by viewModel.monthBudgetSummary.collectAsStateWithLifecycle()
+    val cycleBudget by viewModel.cycleBudgetSummary.collectAsStateWithLifecycle()
     val unassignedSpend by viewModel.unassignedSpendMilliJod.collectAsStateWithLifecycle()
-    val selectedMonth by viewModel.selectedMonth.collectAsStateWithLifecycle()
+    val selectedCycle by viewModel.selectedCycle.collectAsStateWithLifecycle()
+    val cycles by viewModel.cycles.collectAsStateWithLifecycle()
     val dailyBurnDown by viewModel.dailyBurnDown.collectAsStateWithLifecycle()
-    val projected by viewModel.projectedMonthEndSpend.collectAsStateWithLifecycle()
+    val projected by viewModel.projectedCycleEndSpend.collectAsStateWithLifecycle()
     val needsReview by viewModel.needsReviewCount.collectAsStateWithLifecycle()
+    val previousCycleHasCategories by viewModel.previousCycleHasCategories.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
 
-    val monthFormatter = remember {
-        DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
+    val cycleDateFormatter = remember {
+        DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
+    }
+
+    fun formatCycleRange(startEpochDay: Long, endEpochDay: Long): String {
+        val start = LocalDate.ofEpochDay(startEpochDay).format(cycleDateFormatter)
+        val end = LocalDate.ofEpochDay(endEpochDay).format(cycleDateFormatter)
+        return "$start → $end"
     }
 
     var addOpen by remember { mutableStateOf(false) }
@@ -81,17 +95,41 @@ fun HomeScreen(
     var excluded by remember { mutableStateOf(false) }
     var targetError by remember { mutableStateOf(false) }
 
-    var monthPickerOpen by remember { mutableStateOf(false) }
-    var deleteCategoryRow by remember { mutableStateOf<CategorySpendRow?>(null) }
-
-    val monthChoices = remember {
-        val now = YearMonth.now()
-        (-24..12).map { now.plusMonths(it.toLong()) }.reversed()
+    var cyclePickerOpen by remember { mutableStateOf(false) }
+    var copyConfirmOpen by remember { mutableStateOf(false) }
+    var editingCycle by remember {
+        mutableStateOf<com.anasexpenses.budget.data.local.entity.CycleEntity?>(null)
     }
+    var deleteCategoryRow by remember { mutableStateOf<CategorySpendRow?>(null) }
 
     val context = LocalContext.current
     val appName = stringResource(R.string.app_name)
     val s = LocalSpacing.current
+
+    val copyNoSourceMsg = stringResource(R.string.home_copy_no_source)
+    val copyResultAddedFmt = stringResource(R.string.home_copy_result_added)
+    val copyResultReplacedFmt = stringResource(R.string.home_copy_result_replaced)
+    val runCopyFromLastCycle = {
+        viewModel.copyFromLastCycle { result ->
+            scope.launch {
+                val msg = when {
+                    result.copiedCount == 0 -> copyNoSourceMsg
+                    result.replacedExistingCount == 0 -> String.format(
+                        Locale.getDefault(),
+                        copyResultAddedFmt,
+                        result.copiedCount,
+                    )
+                    else -> String.format(
+                        Locale.getDefault(),
+                        copyResultReplacedFmt,
+                        result.copiedCount,
+                        result.relinkedTransactionCount,
+                    )
+                }
+                snackbarHostState.showSnackbar(msg)
+            }
+        }
+    }
 
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val fabExtended by remember {
@@ -100,6 +138,7 @@ fun HomeScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 expanded = fabExtended,
@@ -143,9 +182,12 @@ fun HomeScreen(
                     )
                     IconButton(
                         onClick = {
+                            val cycleLabel = selectedCycle?.let {
+                                formatCycleRange(it.startEpochDay, it.endEpochDay)
+                            } ?: ""
                             val text = HomeShareTextBuilder.build(
                                 appName = appName,
-                                monthLabel = selectedMonth.format(monthFormatter),
+                                monthLabel = cycleLabel,
                                 rows = rows,
                                 unassignedMilliJod = unassignedSpend,
                             )
@@ -170,16 +212,20 @@ fun HomeScreen(
                             contentDescription = stringResource(R.string.home_share_summary),
                         )
                     }
-                    TextButton(onClick = { monthPickerOpen = true }) {
-                        Text(selectedMonth.format(monthFormatter))
+                    TextButton(onClick = { cyclePickerOpen = true }) {
+                        Text(
+                            selectedCycle?.let {
+                                formatCycleRange(it.startEpochDay, it.endEpochDay)
+                            } ?: stringResource(R.string.home_no_cycle),
+                        )
                     }
                 }
             }
 
             item("summary") {
                 SummaryTile(
-                    spentMilliJod = monthBudget.includedSpentMilliJod,
-                    targetMilliJod = monthBudget.totalTargetMilliJod,
+                    spentMilliJod = cycleBudget.includedSpentMilliJod,
+                    targetMilliJod = cycleBudget.totalTargetMilliJod,
                     dailySpend = dailyBurnDown,
                     projectedMilliJod = projected,
                 )
@@ -215,21 +261,34 @@ fun HomeScreen(
                 }
             }
 
-            item("at_risk_header") {
-                Text(
-                    text = stringResource(R.string.home_at_risk_section),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            }
+            if (rows.isEmpty()) {
+                item("empty_state") {
+                    EmptyCategoriesCard(
+                        canCopy = previousCycleHasCategories,
+                        onCopyClick = runCopyFromLastCycle,
+                        onAddClick = {
+                            targetError = false
+                            addOpen = true
+                        },
+                    )
+                }
+            } else {
+                item("at_risk_header") {
+                    Text(
+                        text = stringResource(R.string.home_at_risk_section),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
 
-            items(rows, key = { it.category.id }) { row ->
-                CategoryProgressCard(
-                    category = row.category,
-                    spentMilliJod = row.spentMilliJod,
-                    onClick = { onCategoryClick(row.category.id) },
-                    onEditClick = { onEditCategory(row.category.id) },
-                    onDeleteClick = { deleteCategoryRow = row },
-                )
+                items(rows, key = { it.category.id }) { row ->
+                    CategoryProgressCard(
+                        category = row.category,
+                        spentMilliJod = row.spentMilliJod,
+                        onClick = { onCategoryClick(row.category.id) },
+                        onEditClick = { onEditCategory(row.category.id) },
+                        onDeleteClick = { deleteCategoryRow = row },
+                    )
+                }
             }
         }
     }
@@ -270,31 +329,134 @@ fun HomeScreen(
         )
     }
 
-    if (monthPickerOpen) {
+    if (cyclePickerOpen) {
         AlertDialog(
-            onDismissRequest = { monthPickerOpen = false },
-            title = { Text(stringResource(R.string.home_month_picker_title)) },
+            onDismissRequest = { cyclePickerOpen = false },
+            title = { Text(stringResource(R.string.home_cycle_picker_title)) },
             text = {
-                LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
-                    items(monthChoices, key = { it.toString() }) { ym ->
-                        Text(
-                            text = ym.format(monthFormatter),
+                Column {
+                    if (previousCycleHasCategories) {
+                        TextButton(
+                            onClick = {
+                                cyclePickerOpen = false
+                                if (rows.isEmpty()) {
+                                    runCopyFromLastCycle()
+                                } else {
+                                    copyConfirmOpen = true
+                                }
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    scope.launch {
-                                        viewModel.selectMonth(ym)
-                                        monthPickerOpen = false
-                                    }
+                                .padding(bottom = s.sm),
+                        ) {
+                            Text(stringResource(R.string.home_copy_last_cycle))
+                        }
+                    }
+                    LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                        items(cycles, key = { it.id }) { cycle ->
+                            val today = LocalDate.now().toEpochDay()
+                            val isActive = today in cycle.startEpochDay..cycle.endEpochDay
+                            val activeSuffix = if (isActive) " · ${stringResource(R.string.cycle_active_pill)}" else ""
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = formatCycleRange(cycle.startEpochDay, cycle.endEpochDay) + activeSuffix,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable {
+                                            scope.launch {
+                                                viewModel.selectCycle(cycle.id)
+                                                cyclePickerOpen = false
+                                            }
+                                        }
+                                        .padding(vertical = s.md),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                                IconButton(
+                                    onClick = {
+                                        cyclePickerOpen = false
+                                        editingCycle = cycle
+                                    },
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = stringResource(R.string.cycle_edit_title),
+                                    )
                                 }
-                                .padding(vertical = s.md),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
+                            }
+                        }
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { monthPickerOpen = false }) {
+                TextButton(onClick = { cyclePickerOpen = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
+    }
+
+    val editing = editingCycle
+    if (editing != null) {
+        EditCycleDialog(
+            initialStart = LocalDate.ofEpochDay(editing.startEpochDay),
+            initialEnd = LocalDate.ofEpochDay(editing.endEpochDay),
+            initialLabel = editing.label.orEmpty(),
+            canDelete = cycles.size > 1,
+            onDismiss = { editingCycle = null },
+            onSave = { start, end, label ->
+                viewModel.updateCycle(editing.id, start, end, label) { ok ->
+                    if (ok) editingCycle = null
+                    if (!ok) {
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                context.getString(R.string.cycle_edit_save_failed),
+                            )
+                        }
+                    }
+                }
+            },
+            onDelete = {
+                viewModel.deleteCycle(editing.id) { ok ->
+                    if (ok) editingCycle = null
+                    if (!ok) {
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                context.getString(R.string.cycle_edit_delete_blocked),
+                            )
+                        }
+                    }
+                }
+            },
+        )
+    }
+
+    if (copyConfirmOpen) {
+        AlertDialog(
+            onDismissRequest = { copyConfirmOpen = false },
+            title = { Text(stringResource(R.string.home_copy_replace_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.home_copy_replace_body,
+                        selectedCycle?.let {
+                            formatCycleRange(it.startEpochDay, it.endEpochDay)
+                        } ?: "",
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        copyConfirmOpen = false
+                        runCopyFromLastCycle()
+                    },
+                ) { Text(stringResource(R.string.home_copy_replace_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { copyConfirmOpen = false }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             },
@@ -380,5 +542,135 @@ private fun CategoryRowSwitch(
     ) {
         Text(label, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun EmptyCategoriesCard(
+    canCopy: Boolean,
+    onCopyClick: () -> Unit,
+    onAddClick: () -> Unit,
+) {
+    val s = LocalSpacing.current
+    androidx.compose.material3.Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Column(
+            modifier = Modifier.padding(s.lg),
+            verticalArrangement = Arrangement.spacedBy(s.sm),
+        ) {
+            Text(
+                text = stringResource(R.string.home_copy_empty_title),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                text = stringResource(R.string.home_copy_empty_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(s.sm),
+            ) {
+                androidx.compose.material3.FilledTonalButton(
+                    onClick = onCopyClick,
+                    enabled = canCopy,
+                    modifier = Modifier.weight(1f),
+                ) { Text(stringResource(R.string.home_copy_last_cycle)) }
+                TextButton(
+                    onClick = onAddClick,
+                    modifier = Modifier.weight(1f),
+                ) { Text(stringResource(R.string.home_add_category)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditCycleDialog(
+    initialStart: LocalDate,
+    initialEnd: LocalDate,
+    initialLabel: String,
+    canDelete: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (LocalDate, LocalDate, String?) -> Unit,
+    onDelete: () -> Unit,
+) {
+    var startText by remember { mutableStateOf(initialStart.toString()) }
+    var endText by remember { mutableStateOf(initialEnd.toString()) }
+    var labelText by remember { mutableStateOf(initialLabel) }
+    var error by remember { mutableStateOf(false) }
+    var deleteConfirmOpen by remember { mutableStateOf(false) }
+    val s = LocalSpacing.current
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.cycle_edit_title)) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = startText,
+                    onValueChange = { startText = it; error = false },
+                    label = { Text(stringResource(R.string.cycle_start_new_start_label)) },
+                    isError = error,
+                    singleLine = true,
+                )
+                Spacer(modifier = Modifier.height(s.sm))
+                OutlinedTextField(
+                    value = endText,
+                    onValueChange = { endText = it; error = false },
+                    label = { Text(stringResource(R.string.cycle_start_new_end_label)) },
+                    isError = error,
+                    supportingText = if (error) {
+                        { Text(stringResource(R.string.cycle_edit_save_invalid)) }
+                    } else null,
+                    singleLine = true,
+                )
+                Spacer(modifier = Modifier.height(s.sm))
+                if (canDelete) {
+                    TextButton(onClick = { deleteConfirmOpen = true }) {
+                        Text(stringResource(R.string.cycle_edit_delete))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val start = runCatching { LocalDate.parse(startText.trim()) }.getOrNull()
+                    val end = runCatching { LocalDate.parse(endText.trim()) }.getOrNull()
+                    if (start == null || end == null || end.isBefore(start)) {
+                        error = true
+                    } else {
+                        onSave(start, end, labelText.trim().ifBlank { null })
+                    }
+                },
+            ) { Text(stringResource(R.string.cycle_edit_save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+        },
+    )
+
+    if (deleteConfirmOpen) {
+        AlertDialog(
+            onDismissRequest = { deleteConfirmOpen = false },
+            title = { Text(stringResource(R.string.cycle_edit_delete_confirm_title)) },
+            text = { Text(stringResource(R.string.cycle_edit_delete_confirm_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        deleteConfirmOpen = false
+                        onDelete()
+                    },
+                ) { Text(stringResource(R.string.cycle_edit_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteConfirmOpen = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
     }
 }

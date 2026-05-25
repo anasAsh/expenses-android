@@ -5,14 +5,16 @@ import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.anasexpenses.budget.data.CycleRepository
 import com.anasexpenses.budget.data.TransactionRepository
+import com.anasexpenses.budget.data.local.entity.CycleEntity
 import com.anasexpenses.budget.data.preferences.UserPreferencesRepository
-import com.anasexpenses.budget.domain.time.BudgetCycle
 import com.anasexpenses.budget.data.metrics.AppMetricsRepository
 import com.anasexpenses.budget.data.export.DatabaseExportHelper
 import com.anasexpenses.budget.sms.SmsInboxBackfill
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,21 +27,26 @@ class SettingsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val databaseExportHelper: DatabaseExportHelper,
     private val transactionRepository: TransactionRepository,
+    private val cycleRepository: CycleRepository,
     private val smsInboxBackfill: SmsInboxBackfill,
     private val userPreferencesRepository: UserPreferencesRepository,
     appMetricsRepository: AppMetricsRepository,
 ) : ViewModel() {
 
-    val budgetCycleStartDay: StateFlow<Int> =
-        userPreferencesRepository.budgetCycleStartDay.stateIn(
+    val activeCycle: StateFlow<CycleEntity?> =
+        cycleRepository.observeCurrent().stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000),
-            BudgetCycle.MIN_START_DAY,
+            null,
         )
 
-    fun setBudgetCycleStartDay(day: Int) {
+    fun startNewCycle(start: LocalDate, end: LocalDate, onDone: (Boolean) -> Unit) {
         viewModelScope.launch {
-            userPreferencesRepository.setBudgetCycleStartDay(day)
+            val ok = runCatching { cycleRepository.startNewCycle(start, end) }.isSuccess
+            if (ok) {
+                cycleRepository.getCurrent()?.let { userPreferencesRepository.setSelectedCycleId(it.id) }
+            }
+            onDone(ok)
         }
     }
 

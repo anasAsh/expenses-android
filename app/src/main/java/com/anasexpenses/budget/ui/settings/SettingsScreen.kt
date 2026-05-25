@@ -48,11 +48,15 @@ fun SettingsScreen(
     val smsRows by viewModel.smsTransactionRows.collectAsStateWithLifecycle()
     val manualRows by viewModel.manualTransactionRows.collectAsStateWithLifecycle()
     val dailyBackupTreeUri by viewModel.dailyBackupTreeUri.collectAsStateWithLifecycle()
-    val cycleDay by viewModel.budgetCycleStartDay.collectAsStateWithLifecycle()
-    var cycleMenuOpen by remember { mutableStateOf(false) }
+    val activeCycle by viewModel.activeCycle.collectAsStateWithLifecycle()
+    var startCycleOpen by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var pasteBody by remember { mutableStateOf("") }
     var status by remember { mutableStateOf<String?>(null) }
+
+    val cycleDateFormatter = remember {
+        java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy", java.util.Locale.getDefault())
+    }
 
     val createDoc = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream"),
@@ -92,42 +96,42 @@ fun SettingsScreen(
         )
 
         // -----------------------------------------------------------------
-        // Budget cycle
+        // Active cycle
         // -----------------------------------------------------------------
         Box(modifier = Modifier.padding(horizontal = s.lg)) {
-            SettingsSection(title = stringResource(R.string.settings_budget_cycle_title)) {
+            SettingsSection(title = stringResource(R.string.settings_active_cycle_title)) {
+                val labelText = activeCycle?.let {
+                    val start = java.time.LocalDate.ofEpochDay(it.startEpochDay).format(cycleDateFormatter)
+                    val end = java.time.LocalDate.ofEpochDay(it.endEpochDay).format(cycleDateFormatter)
+                    stringResource(R.string.settings_active_cycle_range, start, end)
+                } ?: stringResource(R.string.settings_active_cycle_none)
+                SettingsRow(label = labelText)
+                SettingsRowDivider()
                 SettingsRow(
-                    label = stringResource(R.string.settings_budget_cycle_current, cycleDay),
-                    value = cycleDay.toString(),
+                    label = stringResource(R.string.cycle_start_new_title),
+                    onClick = { startCycleOpen = true },
                     trailing = {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                             contentDescription = stringResource(R.string.icon_more),
                         )
                     },
-                    onClick = { cycleMenuOpen = true },
-                )
-                Text(
-                    stringResource(R.string.settings_budget_cycle_help),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = s.lg, vertical = s.xs),
                 )
             }
-            DropdownMenu(
-                expanded = cycleMenuOpen,
-                onDismissRequest = { cycleMenuOpen = false },
-            ) {
-                for (day in 1..28) {
-                    DropdownMenuItem(
-                        text = { Text(day.toString()) },
-                        onClick = {
-                            viewModel.setBudgetCycleStartDay(day)
-                            cycleMenuOpen = false
-                        },
-                    )
-                }
-            }
+        }
+
+        if (startCycleOpen) {
+            StartNewCycleDialog(
+                onDismiss = { startCycleOpen = false },
+                onConfirm = { startDate, endDate ->
+                    viewModel.startNewCycle(startDate, endDate) { ok ->
+                        status = context.getString(
+                            if (ok) R.string.cycle_start_new_done else R.string.cycle_start_new_failed,
+                        )
+                        startCycleOpen = false
+                    }
+                },
+            )
         }
 
         // -----------------------------------------------------------------
@@ -274,4 +278,68 @@ fun SettingsScreen(
             )
         }
     }
+}
+
+@Composable
+private fun StartNewCycleDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (java.time.LocalDate, java.time.LocalDate) -> Unit,
+) {
+    val today = java.time.LocalDate.now()
+    var startText by remember { mutableStateOf(today.toString()) }
+    var endText by remember { mutableStateOf(today.plusDays(29L).toString()) }
+    var error by remember { mutableStateOf(false) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.cycle_start_new_title)) },
+        text = {
+            Column {
+                Text(
+                    stringResource(R.string.cycle_start_new_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                androidx.compose.foundation.layout.Spacer(
+                    modifier = Modifier.height(LocalSpacing.current.md),
+                )
+                OutlinedTextField(
+                    value = startText,
+                    onValueChange = { startText = it; error = false },
+                    label = { Text(stringResource(R.string.cycle_start_new_start_label)) },
+                    isError = error,
+                    singleLine = true,
+                )
+                androidx.compose.foundation.layout.Spacer(
+                    modifier = Modifier.height(LocalSpacing.current.sm),
+                )
+                OutlinedTextField(
+                    value = endText,
+                    onValueChange = { endText = it; error = false },
+                    label = { Text(stringResource(R.string.cycle_start_new_end_label)) },
+                    isError = error,
+                    supportingText = if (error) {
+                        { Text(stringResource(R.string.cycle_start_new_dates_invalid)) }
+                    } else null,
+                    singleLine = true,
+                )
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(
+                onClick = {
+                    val start = runCatching { java.time.LocalDate.parse(startText.trim()) }.getOrNull()
+                    val end = runCatching { java.time.LocalDate.parse(endText.trim()) }.getOrNull()
+                    if (start == null || end == null || end.isBefore(start)) {
+                        error = true
+                    } else {
+                        onConfirm(start, end)
+                    }
+                },
+            ) { Text(stringResource(R.string.cycle_start_new_confirm)) }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) {
+                Text(stringResource(android.R.string.cancel))
+            }
+        },
+    )
 }

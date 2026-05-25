@@ -4,14 +4,16 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anasexpenses.budget.data.CategoryRepository
+import com.anasexpenses.budget.data.CycleRepository
 import com.anasexpenses.budget.data.TransactionRepository
 import com.anasexpenses.budget.data.local.entity.CategoryEntity
+import com.anasexpenses.budget.data.local.entity.CycleEntity
 import com.anasexpenses.budget.data.local.entity.TransactionEntity
 import com.anasexpenses.budget.data.local.entity.TxStatus
 import com.anasexpenses.budget.data.preferences.UserPreferencesRepository
 import com.anasexpenses.budget.domain.money.JodMoney
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.time.YearMonth
+import java.time.LocalDate
 import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -19,8 +21,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -29,32 +31,37 @@ import kotlinx.coroutines.withContext
 class TransactionsViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     categoryRepository: CategoryRepository,
+    cycleRepository: CycleRepository,
     private val transactionRepository: TransactionRepository,
     private val userPreferencesRepository: UserPreferencesRepository,
 ) : ViewModel() {
 
-    /** When non-null, list is restricted to this category for the selected month. */
+    /** When non-null, list is restricted to this category for the selected cycle. */
     val filterCategoryId: Long? =
         savedStateHandle.get<Long>("categoryId")?.takeIf { it > 0L }
 
-    /** Same budget month as Home (controls which transactions load). Shown on manual-add dialog. */
-    val selectedMonth: StateFlow<YearMonth> =
-        userPreferencesRepository.selectedMonth.stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(5_000),
-            YearMonth.now(),
-        )
+    val selectedCycle: StateFlow<CycleEntity?> =
+        combine(
+            userPreferencesRepository.selectedCycleId,
+            cycleRepository.observeAll(),
+        ) { selectedId, cycles ->
+            val byId = cycles.associateBy { it.id }
+            selectedId?.let { byId[it] }
+                ?: cycles.firstOrNull { LocalDate.now().toEpochDay() in it.startEpochDay..it.endEpochDay }
+                ?: cycles.firstOrNull()
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** Full month list (used for category spend ordering in dropdowns). */
-    private val monthTransactionsAll: StateFlow<List<TransactionEntity>> =
-        userPreferencesRepository.selectedMonth
-            .flatMapLatest { month ->
-                transactionRepository.observeTransactionsForMonth(month)
+    /** All transactions in the current cycle (used for category spend ordering in dropdowns). */
+    private val cycleTransactionsAll: StateFlow<List<TransactionEntity>> =
+        selectedCycle
+            .flatMapLatest { cycle ->
+                if (cycle == null) flowOf(emptyList())
+                else transactionRepository.observeTransactionsInCycle(cycle.id)
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val transactions: StateFlow<List<TransactionEntity>> =
-        monthTransactionsAll
+        cycleTransactionsAll
             .map { list ->
                 val fid = filterCategoryId
                 val filtered =
@@ -68,15 +75,16 @@ class TransactionsViewModel @Inject constructor(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val categoriesRaw: StateFlow<List<CategoryEntity>> =
-        userPreferencesRepository.selectedMonth
-            .flatMapLatest { month ->
-                categoryRepository.observeMonth(month.toString())
+        selectedCycle
+            .flatMapLatest { cycle ->
+                if (cycle == null) flowOf(emptyList())
+                else categoryRepository.observeCycle(cycle.id)
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** Sorted by number of categorized transactions this month (highest first). */
+    /** Sorted by number of categorized transactions in this cycle (highest first). */
     val categories: StateFlow<List<CategoryEntity>> =
-        combine(monthTransactionsAll, categoriesRaw) { txns, cats ->
+        combine(cycleTransactionsAll, categoriesRaw) { txns, cats ->
             val transactionCountById = txns
                 .filter {
                     it.categoryId != null &&
@@ -99,7 +107,11 @@ class TransactionsViewModel @Inject constructor(
         onResult: (Boolean) -> Unit,
     ) {
         viewModelScope.launch {
-            val month = userPreferencesRepository.selectedMonth.first()
+            val cycle = selectedCycle.value
+            if (cycle == null) {
+                withContext(Dispatchers.Main.immediate) { onResult(false) }
+                return@launch
+            }
             val milli = runCatching {
                 JodMoney.parseToMilliJod(amountJodText.trim().replace(',', '.'))
             }.getOrNull()
@@ -112,7 +124,7 @@ class TransactionsViewModel @Inject constructor(
                             merchant.trim(),
                             milli,
                             categoryId,
-                            month,
+                            cycle.id,
                         )
                     }.getOrDefault(false)
             withContext(Dispatchers.Main.immediate) {
@@ -132,8 +144,9 @@ class TransactionsViewModel @Inject constructor(
                 transactionId = transactionId,
                 categoryId = categoryId,
                 createRule = createRule,
-                backApplyUncategorizedSameMonth = backApply,
+                backApplyUncategorizedSameCycle = backApply,
             )
         }
     }
 }
+

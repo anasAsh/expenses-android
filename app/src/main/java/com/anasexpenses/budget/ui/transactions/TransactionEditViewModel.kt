@@ -4,9 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anasexpenses.budget.data.CategoryRepository
+import com.anasexpenses.budget.data.CycleRepository
 import com.anasexpenses.budget.data.TransactionRepository
-import com.anasexpenses.budget.data.preferences.UserPreferencesRepository
-import com.anasexpenses.budget.domain.time.BudgetCycle
 import com.anasexpenses.budget.data.local.entity.CategoryEntity
 import com.anasexpenses.budget.data.local.entity.TransactionEntity
 import com.anasexpenses.budget.data.local.entity.TxStatus
@@ -27,6 +26,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -35,7 +35,7 @@ class TransactionEditViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val transactionRepository: TransactionRepository,
     categoryRepository: CategoryRepository,
-    userPreferencesRepository: UserPreferencesRepository,
+    private val cycleRepository: CycleRepository,
 ) : ViewModel() {
 
     val transactionId: Long = checkNotNull(savedStateHandle.get<Long>("id")) {
@@ -49,11 +49,13 @@ class TransactionEditViewModel @Inject constructor(
     val categories: StateFlow<List<CategoryEntity>> = transaction
         .filterNotNull()
         .flatMapLatest { e ->
-            userPreferencesRepository.budgetCycleStartDay.flatMapLatest { startDay ->
-                val ym = BudgetCycle.labeledYearMonthForDate(LocalDate.ofEpochDay(e.dateEpochDay), startDay)
+            val cycle = cycleRepository.getByEpochDay(e.dateEpochDay)
+            if (cycle == null) {
+                flowOf(emptyList())
+            } else {
                 combine(
-                    transactionRepository.observeTransactionsForMonth(ym),
-                    categoryRepository.observeMonth(ym.toString()),
+                    transactionRepository.observeTransactionsInCycle(cycle.id),
+                    categoryRepository.observeCycle(cycle.id),
                 ) { txns, cats ->
                     val transactionCountById = txns
                         .filter {

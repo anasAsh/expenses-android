@@ -74,7 +74,7 @@ fun TransactionsScreen(
 ) {
     val transactions by viewModel.transactions.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
-    val selectedBudgetMonth by viewModel.selectedMonth.collectAsStateWithLifecycle()
+    val selectedCycle by viewModel.selectedCycle.collectAsStateWithLifecycle()
     val filterCategoryId = viewModel.filterCategoryId
     val filterCategoryName =
         filterCategoryId?.let { fid -> categories.find { it.id == fid }?.name }
@@ -83,8 +83,8 @@ fun TransactionsScreen(
     var manualMerchant by remember { mutableStateOf("") }
     var manualAmount by remember { mutableStateOf("") }
     var manualCategoryId by remember { mutableLongStateOf(-1L) }
-    val monthFormatter = remember {
-        DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
+    val cycleDateFormatter = remember {
+        DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
     }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -265,11 +265,13 @@ fun TransactionsScreen(
             title = { Text(stringResource(R.string.manual_entry_add)) },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    val cycleLabel = selectedCycle?.let {
+                        val start = java.time.LocalDate.ofEpochDay(it.startEpochDay).format(cycleDateFormatter)
+                        val end = java.time.LocalDate.ofEpochDay(it.endEpochDay).format(cycleDateFormatter)
+                        "$start → $end"
+                    } ?: ""
                     Text(
-                        text = stringResource(
-                            R.string.category_edit_month_line,
-                            selectedBudgetMonth.format(monthFormatter),
-                        ),
+                        text = stringResource(R.string.category_edit_cycle_line, cycleLabel),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
