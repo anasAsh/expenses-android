@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="auto">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Expenses — متتبّع نفقات هادئ يعمل على الجهاز فقط</title>
+  <meta name="description" content="يحوّل تطبيق Expenses رسائل البنك إلى ميزانية واضحة قائمة على الدورات. كل شيء على جهازك. بلا حسابات، بلا إعلانات، بلا سحابة." />
+  <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)" />
+  <meta property="og:title" content="Expenses — متتبّع نفقات هادئ على الجهاز" />
+  <meta property="og:description" content="رسائل البنك تتحوّل إلى ميزانية قائمة على دوراتك. كل شيء على جهازك." />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="ar_JO" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="alternate" hreflang="en" href="../" />
+  <link rel="alternate" hreflang="ar" href="./" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" />
+</head>
+<body>
+  <a class="skip-link" href="#main">تخطّي إلى المحتوى</a>
+
+  <header class="site-header" role="banner">
+    <div class="container nav">
+      <a class="brand" href="#top" aria-label="الصفحة الرئيسية لتطبيق Expenses">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12c2-3 5-5 9-5s7 2 9 5" />
+            <path d="M3 18c2-3 5-5 9-5s7 2 9 5" />
+            <circle cx="12" cy="7" r="1.4" fill="currentColor" />
+          </svg>
+        </span>
+        <span class="brand-name">Expenses</span>
+      </a>
+      <nav aria-label="القائمة الرئيسية">
+        <ul class="nav-list">
+          <li><a href="#how">كيف يعمل</a></li>
+          <li><a href="#features">المميزات</a></li>
+          <li><a href="#privacy">الخصوصية</a></li>
+          <li><a href="#faq">الأسئلة الشائعة</a></li>
+          <li>
+            <a class="btn btn-ghost" href="https://github.com/anasAsh/expenses-android" target="_blank" rel="noopener">GitHub</a>
+          </li>
+          <li>
+            <a class="btn btn-ghost lang-toggle" href="../" hreflang="en" lang="en" aria-label="English">EN</a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section id="top" class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <span class="eyebrow">الإصدار 0.2.0 — أندرويد · مفتوح المصدر</span>
+          <h1>متتبّع ميزانية هادئ يقرأ رسائل بنكك بدلاً منك.</h1>
+          <p class="lede">
+            يحوّل تطبيق Expenses رسائل البنك العربي إلى مصروفات مصنّفة ضمن
+            <strong>دوراتك أنت</strong> — وليس أشهر التقويم العادية. كلّ شيء يبقى
+            على جهازك. بلا حسابات. بلا سحابة. بلا إعلانات.
+          </p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="https://github.com/anasAsh/expenses-android/releases/latest" target="_blank" rel="noopener">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" />
+              </svg>
+              تنزيل ملف APK
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/anasAsh/expenses-android" target="_blank" rel="noopener">
+              عرض على GitHub
+            </a>
+          </div>
+          <ul class="hero-meta" aria-label="نظرة سريعة">
+            <li><span class="dot dot-good" aria-hidden="true"></span>يعمل على الجهاز فقط</li>
+            <li><span class="dot dot-good" aria-hidden="true"></span>الدينار أولاً مع دعم متعدد العملات</li>
+            <li><span class="dot dot-good" aria-hidden="true"></span>مفتوح المصدر · رخصة على نمط Apache</li>
+          </ul>
+        </div>
+
+        <div class="hero-mockup" aria-hidden="true">
+          <div class="phone">
+            <div class="phone-notch"></div>
+            <div class="phone-screen">
+              <div class="phone-status">
+                <span>9:41</span>
+                <span class="phone-status-icons">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M2 17h3v3H2zm5-3h3v6H7zm5-4h3v10h-3zm5-5h3v15h-3z"/></svg>
+                </span>
+              </div>
+              <header class="phone-header">
+                <div>
+                  <p class="phone-eyebrow">1 أيار → 31 أيار</p>
+                  <h3 class="phone-title">المنفق هذه الدورة</h3>
+                </div>
+                <span class="phone-pill">ضمن المسار</span>
+              </header>
+              <div class="phone-amount">
+                <span class="phone-amount-major">412.350</span>
+                <span class="phone-amount-currency">دينار</span>
+              </div>
+              <div class="phone-bar" role="img" aria-label="مؤشّر الإنفاق">
+                <span class="phone-bar-fill" style="width:62%"></span>
+              </div>
+              <p class="phone-footnote">62% من 660.000 — تبقّى 11 يومًا</p>
+              <ul class="phone-cats">
+                <li>
+                  <span class="phone-cat-name">البقالة</span>
+                  <span class="phone-cat-bar"><span style="width:88%"></span></span>
+                  <span class="phone-cat-amt">132 / 150</span>
+                </li>
+                <li>
+                  <span class="phone-cat-name">المواصلات</span>
+                  <span class="phone-cat-bar"><span style="width:54%"></span></span>
+                  <span class="phone-cat-amt">38 / 70</span>
+                </li>
+                <li>
+                  <span class="phone-cat-name">المطاعم</span>
+                  <span class="phone-cat-bar warn"><span style="width:96%"></span></span>
+                  <span class="phone-cat-amt">96 / 100</span>
+                </li>
+                <li>
+                  <span class="phone-cat-name">الفواتير</span>
+                  <span class="phone-cat-bar"><span style="width:30%"></span></span>
+                  <span class="phone-cat-amt">45 / 150</span>
+                </li>
+              </ul>
+              <div class="phone-tile">
+                <div>
+                  <p class="phone-tile-title">يحتاج مراجعة</p>
+                  <p class="phone-tile-meta">في هذه الدورة</p>
+                </div>
+                <span class="phone-tile-num">3</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="how" class="section">
+      <div class="container">
+        <header class="section-head">
+          <p class="eyebrow">كيف يعمل</p>
+          <h2>ثلاث خطوات. ثم يعمل وحده.</h2>
+        </header>
+        <ol class="steps">
+          <li>
+            <div class="step-num" aria-hidden="true">١</div>
+            <h3>امنح إذن قراءة الرسائل لمرة واحدة</h3>
+            <p>يستمع التطبيق فقط إلى رسائل البنك التي تحدّدها. لا شيء يغادر الجهاز — بلا حساب جوجل، بلا مفاتيح API، بلا تتبّع.</p>
+          </li>
+          <li>
+            <div class="step-num" aria-hidden="true">٢</div>
+            <h3>عرّف دورة وفئاتك</h3>
+            <p>الدورة هي الفترة التي تناسب راتبك أنت — مثلاً 5 أيار → 4 حزيران، أو من أول الشهر، أو أيّ ترتيب آخر. حدّد سقفًا لكل فئة بالدينار.</p>
+          </li>
+          <li>
+            <div class="step-num" aria-hidden="true">٣</div>
+            <h3>اصرف — والتطبيق يصنّف</h3>
+            <p>كل عملية تقع في فئتها الصحيحة عبر قواعد التجار التي تبنيها بضغطة. الرسائل بعملة أجنبية أو ذات ثقة منخفضة تذهب إلى <strong>«يحتاج مراجعة»</strong>.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="features" class="section section-muted">
+      <div class="container">
+        <header class="section-head">
+          <p class="eyebrow">ما الذي بداخله</p>
+          <h2>مصمَّم لطريقة إنفاقك الفعلية.</h2>
+          <p class="section-lede">بدون قيد مزدوج، بدون تعقيد المظاريف — مجرد شاشة واحدة تخبرك إلى أين تذهب الدورة.</p>
+        </header>
+
+        <div class="feature-grid">
+          <article class="feature">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="5" width="18" height="14" rx="2" />
+                <path d="M3 10h18" />
+                <path d="M8 15h2" />
+              </svg>
+            </div>
+            <h3>قراءة رسائل البنك أولاً</h3>
+            <p>صيغ البنك العربي بالإنجليزية ورسائل «كليك» بالعربية مدعومة جاهزة. وأي بنك آخر تضيفه بقالب Regex خاص بك.</p>
+          </article>
+
+          <article class="feature">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" />
+              </svg>
+            </div>
+            <h3>دورات بدلاً من أشهر التقويم</h3>
+            <p>عرّف فترة ميزانية تطابق دورة راتبك. ابدأ دورة جديدة بضغطة، وتنتقل الفئات والأهداف وقواعد التجار معك.</p>
+          </article>
+
+          <article class="feature">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 17l6-6 4 4 8-8" />
+                <path d="M14 7h7v7" />
+              </svg>
+            </div>
+            <h3>تنبيهات استباقية</h3>
+            <p>إشعار عند 70% → اقتراب عند 85% → تجاوز عند 100%. توقّع نهاية الدورة ينبّهك إلى الفئات التي تخرج عن المسار قبل أن تتجاوز السقف.</p>
+          </article>
+
+          <article class="feature">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2 4 5v6c0 5 3.5 9 8 11 4.5-2 8-6 8-11V5z" />
+                <path d="m9 12 2 2 4-4" />
+              </svg>
+            </div>
+            <h3>منع التكرار الذكي</h3>
+            <p>المعاملات المعلّقة والمكتملة وفروقات أسماء التجار تُربط ببعضها عبر تجزئة SHA-256 ونافذة ±5 دقائق على المبلغ والبطاقة — لا شيء يُحتسب مرتين.</p>
+          </article>
+
+          <article class="feature">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 6h18" />
+                <path d="m7 12 3 3 7-7" />
+                <path d="M3 18h18" />
+              </svg>
+            </div>
+            <h3>قواعد بلمسة واحدة</h3>
+            <p>عيّن تاجرًا لفئة مرة واحدة، فيعيد التطبيق تطبيقها على كل المعاملات غير المصنّفة في الدورة. لا حاجة لجداول يدوية.</p>
+          </article>
+
+          <article class="feature">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3v18" />
+                <path d="M5 8h11a3 3 0 0 1 0 6H8a3 3 0 0 0 0 6h11" />
+              </svg>
+            </div>
+            <h3>عملات متعددة بمرجع الدينار</h3>
+            <p>الدولار واليورو والجنيه والريال السعودي والإماراتي والقطري والكويتي والبحريني والعماني تُحوَّل دون اتصال إلى ميلي-دينار. الرسائل بعملة أجنبية تُعلَّم للمراجعة لتبقى أنت المتحكم.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="privacy" class="section">
+      <div class="container privacy-grid">
+        <div>
+          <p class="eyebrow">الخصوصية</p>
+          <h2>بياناتك المالية لا تغادر هاتفك.</h2>
+          <p class="section-lede">
+            ليس للتطبيق خادم، ولا تتبّع، ولا حزم طرف ثالث. مستقبِل رسائل SMS هو السطح الوحيد القريب من الشبكة، وهو يقرأ فقط — لا يُرسل.
+          </p>
+          <ul class="check-list">
+            <li>بلا تسجيل دخول، بلا حساب، بلا مزامنة سحابية.</li>
+            <li>بلا تحليلات، بلا تقارير أعطال، بلا إعلانات.</li>
+            <li>محتوى الرسائل يبقى داخل قاعدة بيانات Room المحلية.</li>
+            <li>النسخ الاحتياطي الاختياري عبر مجلد SAF: تختار مكانه أنت.</li>
+          </ul>
+        </div>
+        <aside class="privacy-card" aria-label="الأذونات المستخدمة">
+          <h3>الأذونات</h3>
+          <dl class="perm-list">
+            <div>
+              <dt>RECEIVE_SMS / READ_SMS</dt>
+              <dd>قراءة رسائل البنك وتحويلها إلى معاملات. التطبيق يصفّي حسب أرقام البنوك المعروفة قبل القراءة.</dd>
+            </div>
+            <div>
+              <dt>POST_NOTIFICATIONS</dt>
+              <dd>إرسال تنبيهات السقوف والتوقّعات الخاصة بك. ساعات هدوء: 22:00 – 08:00.</dd>
+            </div>
+            <div>
+              <dt>إطار الوصول إلى التخزين (اختياري)</dt>
+              <dd>عند تفعيله، تنسخ المهمّة اليومية ملف SQLite إلى مجلد تختاره أنت.</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </section>
+
+    <section id="faq" class="section section-muted">
+      <div class="container">
+        <header class="section-head">
+          <p class="eyebrow">الأسئلة الشائعة</p>
+          <h2>أسئلة متكررة.</h2>
+        </header>
+        <div class="faq">
+          <details>
+            <summary>أي البنوك مدعومة؟</summary>
+            <p>رسائل البنك العربي بالإنجليزية ورسائل «كليك» الائتمانية بالعربية جاهزة منذ التثبيت. أي بنك آخر يعمل عبر قالب Regex قابل للتعديل من الإعدادات.</p>
+          </details>
+          <details>
+            <summary>هل يوجد إصدار للآيفون؟</summary>
+            <p>لا. يعتمد التطبيق على مستقبِل رسائل SMS في أندرويد — وiOS لا يتيح للتطبيقات نفس الواجهة.</p>
+          </details>
+          <details>
+            <summary>كيف يختلف عن Spendee أو Money Manager وغيرها؟</summary>
+            <p>بلا اشتراك، بلا سحابة، بلا إعلانات. ونموذج الفئات مبني حول <em>الدورات</em> لا أشهر التقويم، فلا تجد نفسك تحارب الواجهة كل خامس من الشهر.</p>
+          </details>
+          <details>
+            <summary>كيف أثبّت ملف APK؟</summary>
+            <p>نزّله من إصدارات GitHub، ثم فعّل «تثبيت تطبيقات غير معروفة» للمتصفح حين يطلبه أندرويد. ملف <code>README.md</code> في المستودع يوضّح أيضاً كيفية البناء من المصدر.</p>
+          </details>
+          <details>
+            <summary>هل سيظهر على Play Store؟</summary>
+            <p>ربما. حتى ذلك الحين، إصدارات GitHub هي قناة التوزيع الرسمية.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-band">
+      <div class="container cta-band-inner">
+        <div>
+          <h2>جرّبه في دورة الراتب القادمة.</h2>
+          <p>قابل للتثبيت الجانبي · ‎~6 ميغابايت · أندرويد 8 فأحدث</p>
+        </div>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/anasAsh/expenses-android/releases/latest" target="_blank" rel="noopener">تنزيل الإصدار 0.2.0</a>
+          <a class="btn btn-ghost" href="https://github.com/anasAsh/expenses-android/blob/main/CHANGELOG.md" target="_blank" rel="noopener">سجل التغييرات</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <p class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12c2-3 5-5 9-5s7 2 9 5" /><path d="M3 18c2-3 5-5 9-5s7 2 9 5" />
+              <circle cx="12" cy="7" r="1.4" fill="currentColor" />
+            </svg>
+          </span>
+          <span class="brand-name">Expenses</span>
+        </p>
+        <p class="footer-note">من تطوير أنس. مفتوح المصدر على GitHub.</p>
+      </div>
+      <nav aria-label="روابط الفوتر">
+        <ul>
+          <li><a href="https://github.com/anasAsh/expenses-android" target="_blank" rel="noopener">الكود المصدري</a></li>
+          <li><a href="https://github.com/anasAsh/expenses-android/blob/main/CHANGELOG.md" target="_blank" rel="noopener">سجل التغييرات</a></li>
+          <li><a href="https://github.com/anasAsh/expenses-android/blob/main/Budget_Tracker_PRD.md" target="_blank" rel="noopener">وثيقة المنتج</a></li>
+          <li><a href="https://github.com/anasAsh/expenses-android/issues" target="_blank" rel="noopener">المشاكل</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="container footer-bottom">
+      <p>© <span id="year"></span> Expenses. ترخيص على نمط Apache.</p>
+    </div>
+  </footer>
+
+  <script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>

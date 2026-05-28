@@ -707,3 +707,41 @@ ul, ol { padding-left: 1.25rem; }
   .hero-meta { flex-direction: column; align-items: flex-start; gap: var(--space-3); }
   .cta-band-inner { flex-direction: column; align-items: flex-start; }
 }
+
+/* ============================================================================
+   Arabic / RTL
+   ========================================================================= */
+html[lang="ar"] body {
+  font-family: "Cairo", "Tajawal", "IBM Plex Sans Arabic", var(--font-sans);
+}
+html[lang="ar"] h1,
+html[lang="ar"] h2,
+html[lang="ar"] h3 { letter-spacing: 0; line-height: 1.25; }
+html[lang="ar"] .eyebrow { letter-spacing: 0.02em; text-transform: none; }
+
+[dir="rtl"] ul,
+[dir="rtl"] ol { padding-left: 0; padding-right: 1.25rem; }
+
+[dir="rtl"] .check-list li { padding-left: 0; padding-right: 28px; }
+[dir="rtl"] .check-list li::before { left: auto; right: 0; }
+[dir="rtl"] .check-list li::after { left: auto; right: 4px; transform: rotate(-135deg); }
+
+[dir="rtl"] .faq summary::after { transform: rotate(135deg); }
+[dir="rtl"] .faq details[open] summary::after { transform: rotate(-45deg); }
+
+[dir="rtl"] .phone { transform: rotate(1.5deg); }
+[dir="rtl"] .phone:hover { transform: rotate(0deg) translateY(-2px); }
+[dir="rtl"] .phone-amount { direction: ltr; }
+[dir="rtl"] .phone-cat-amt { direction: ltr; text-align: left; font-family: var(--font-num); }
+[dir="rtl"] .phone-cat-bar span { float: right; }
+[dir="rtl"] .phone-footnote { direction: rtl; }
+
+[dir="rtl"] .hero::before {
+  inset: -20% auto auto -10%;
+}
+
+[dir="rtl"] .btn svg { transform: scaleX(-1); }
+[dir="rtl"] .feature-icon svg { transform: none; }
+[dir="rtl"] .brand-mark svg { transform: none; }
+[dir="rtl"] .phone-status-icons svg { transform: none; }
+
