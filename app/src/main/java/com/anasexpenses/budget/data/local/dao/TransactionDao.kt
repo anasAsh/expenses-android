@@ -37,10 +37,24 @@ interface TransactionDao {
     @Query(
         """
         SELECT COUNT(*) FROM transactions
-        WHERE status = 'needs_review'
+        WHERE status != 'dismissed'
+          AND (status = 'needs_review' OR category_id IS NULL)
         """,
     )
     fun observeNeedsReviewCount(): Flow<Int>
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM transactions
+        WHERE status != 'dismissed'
+          AND (status = 'needs_review' OR category_id IS NULL)
+          AND date_epoch_day >= :startEpochDay AND date_epoch_day <= :endEpochDay
+        """,
+    )
+    fun observeNeedsReviewCountBetweenDays(
+        startEpochDay: Long,
+        endEpochDay: Long,
+    ): Flow<Int>
 
     @Query(
         """
@@ -62,6 +76,22 @@ interface TransactionDao {
 
     @Query("SELECT * FROM transactions WHERE id = :id")
     suspend fun getById(id: Long): TransactionEntity?
+
+    /**
+     * Number of distinct **category names** (across all cycles) that have ever been assigned to
+     * transactions whose normalized merchant token is [token]. Used to detect ambiguous merchants:
+     * when this returns >1 the rule should not auto-categorize and the row goes to needs-review.
+     */
+    @Query(
+        """
+        SELECT COUNT(DISTINCT c.name) FROM transactions t
+        INNER JOIN categories c ON c.id = t.category_id
+        WHERE t.normalized_merchant_token = :token
+          AND t.status != 'dismissed'
+          AND t.category_id IS NOT NULL
+        """,
+    )
+    suspend fun distinctCategoryNamesForToken(token: String): Int
 
     @Update
     suspend fun update(entity: TransactionEntity)

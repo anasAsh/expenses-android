@@ -22,6 +22,15 @@ interface CategoryDao {
     @Query("SELECT * FROM categories WHERE id = :id")
     suspend fun getById(id: Long): CategoryEntity?
 
+    @Query(
+        """
+        SELECT * FROM categories
+        WHERE cycle_id = :cycleId AND name = :name COLLATE NOCASE
+        LIMIT 1
+        """,
+    )
+    suspend fun getByCycleAndName(cycleId: Long, name: String): CategoryEntity?
+
     @Update
     suspend fun update(entity: CategoryEntity)
 

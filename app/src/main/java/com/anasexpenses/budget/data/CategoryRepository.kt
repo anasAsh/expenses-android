@@ -184,6 +184,21 @@ class CategoryRepository @Inject constructor(
                     now = now,
                 )
             }
+
+            // Repair drift: transactions inside this cycle whose categoryId still points at the
+            // source cycle's row (because a stale rule auto-cat'd them) are re-linked to the
+            // matching target-cycle row by name.
+            for (sourceCat in sourceRows) {
+                val newId = newByName[sourceCat.name] ?: continue
+                if (sourceCat.id == newId) continue
+                relinked += transactionDao.relinkCategoryInRange(
+                    oldId = sourceCat.id,
+                    newId = newId,
+                    startEpochDay = target.startEpochDay,
+                    endEpochDay = target.endEpochDay,
+                    now = now,
+                )
+            }
         }
 
         alertCoordinator.refreshAlerts(targetCycleId)

@@ -155,7 +155,9 @@ class HomeViewModel @Inject constructor(
 
     /**
      * Linear cycle-end projection at today's pace.
-     * Returns [Long.MIN_VALUE] when today is outside the visible cycle (so the overlay hides).
+     * Returns [Long.MIN_VALUE] when today is outside the visible cycle, or when the cycle is too
+     * young (≤ 6 days in) for a stable extrapolation — front-loaded spend (rent, subscriptions)
+     * would otherwise produce wildly pessimistic "Over pace" pills in the first week.
      */
     val projectedCycleEndSpend: StateFlow<Long> =
         combine(cycleBudgetSummary, selectedCycle) { summary, cycle ->
@@ -164,6 +166,7 @@ class HomeViewModel @Inject constructor(
             if (today !in cycle.startEpochDay..cycle.endEpochDay) return@combine Long.MIN_VALUE
             val dayOfCycle = (today - cycle.startEpochDay + 1L).toInt()
             val daysInCycle = (cycle.endEpochDay - cycle.startEpochDay + 1L).toInt().coerceAtLeast(1)
+            if (dayOfCycle < PROJECTION_MIN_DAY) return@combine Long.MIN_VALUE
             PredictiveEvaluator.projectedMonthEndSpend(
                 currentSpendMilli = summary.includedSpentMilliJod,
                 dayOfMonth = dayOfCycle,
@@ -171,10 +174,17 @@ class HomeViewModel @Inject constructor(
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Long.MIN_VALUE)
 
-    /** Number of transactions flagged needs-review across all cycles. */
+    private companion object {
+        /** Don't show "Over pace" until at least this many days into the cycle. */
+        const val PROJECTION_MIN_DAY = 7
+    }
+
+    /** Number of transactions flagged needs-review in the selected cycle. */
     val needsReviewCount: StateFlow<Int> =
-        transactionRepository.observeNeedsReviewCount()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+        selectedCycle.flatMapLatest { cycle ->
+            if (cycle == null) flowOf(0)
+            else transactionRepository.observeNeedsReviewCountInCycle(cycle.id)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     /** True when the cycle immediately preceding the selected one has any categories. */
     val previousCycleHasCategories: StateFlow<Boolean> =

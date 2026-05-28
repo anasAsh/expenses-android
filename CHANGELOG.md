@@ -4,6 +4,8 @@ All notable changes to the app are tracked here. Format loosely follows [Keep a 
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-05-28
+
 ### Changed
 - **Replaced calendar months with user-defined cycles.** A cycle is a row with explicit `start_epoch_day` and `end_epoch_day`; categories and alerts now belong to a cycle, not a `YYYY-MM` string. The "Budget month starts on" setting is removed.
 - Home now labels the period as `MMM d → MMM d` and auto-anchors to the cycle that contains today on launch. The picker lists all cycles in reverse-chronological order with an "Active" pill on whichever cycle contains today.
@@ -19,6 +21,8 @@ All notable changes to the app are tracked here. Format loosely follows [Keep a 
 ### Fixed
 - Saving edits to a `NEEDS_REVIEW` row now promotes it to `AUTO` (or `MANUAL` for manual entries) instead of leaving it stuck in review.
 - Tapping **Home** while on a needs-review-filtered Transactions list correctly returns to Home, and the Transactions tab stays highlighted while there.
+- Home's **Needs Review** tile now counts only the selected cycle instead of every cycle ever ingested.
+- **Copy from last cycle** now repairs stale category links — transactions inside the target cycle whose `category_id` still pointed at the source cycle's row (left there by an auto-cat rule) are re-linked to the matching name in the target cycle.
 
 ### Removed
 - Auto-rollover at midnight (`RolloverAlarmReceiver`) and the implicit `rolloverFromPreviousMonth` invocation on month switch. Categories are only created via onboarding seeds, manual add, or the explicit Copy action.

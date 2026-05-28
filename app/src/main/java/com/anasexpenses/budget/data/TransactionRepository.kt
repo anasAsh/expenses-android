@@ -3,6 +3,7 @@ package com.anasexpenses.budget.data
 import com.anasexpenses.budget.alerts.BudgetAlertCoordinator
 import com.anasexpenses.budget.data.metrics.AppMetricsRepository
 import com.anasexpenses.budget.data.local.dao.BankTemplateDao
+import com.anasexpenses.budget.data.local.dao.CategoryDao
 import com.anasexpenses.budget.data.local.dao.CycleDao
 import com.anasexpenses.budget.data.local.dao.RuleDao
 import com.anasexpenses.budget.data.local.dao.TransactionDao
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.Flow
 class TransactionRepository @Inject constructor(
     private val transactionDao: TransactionDao,
     private val cycleDao: CycleDao,
+    private val categoryDao: CategoryDao,
     private val ruleDao: RuleDao,
     private val bankTemplateDao: BankTemplateDao,
     private val alertCoordinator: BudgetAlertCoordinator,
@@ -52,6 +54,18 @@ class TransactionRepository @Inject constructor(
         }
 
     fun observeNeedsReviewCount(): Flow<Int> = transactionDao.observeNeedsReviewCount()
+
+    /** Needs-review count restricted to the day range of [cycleId]. */
+    fun observeNeedsReviewCountInCycle(cycleId: Long): Flow<Int> =
+        kotlinx.coroutines.flow.flow {
+            val c = cycleDao.getById(cycleId)
+            if (c == null) {
+                emit(0)
+                return@flow
+            }
+            transactionDao.observeNeedsReviewCountBetweenDays(c.startEpochDay, c.endEpochDay)
+                .collect { emit(it) }
+        }
 
     suspend fun ingestSmsBodies(rawBodies: List<String>) {
         val template = bankTemplateDao.getByBankAndLanguage(BudgetSeed.BANK_ID_ARAB, "en")
@@ -108,12 +122,26 @@ class TransactionRepository @Inject constructor(
         val normalizedMerchant = MerchantNormalizer.normalizedMerchant(fields.merchantRaw)
         val token = MerchantNormalizer.merchantToken(fields.merchantRaw)
         val rule = ruleDao.getByMerchantToken(token)
-        val categoryId: Long? = rule?.categoryId
+        // If this merchant has been categorized under more than one category name across cycle
+        // history, treat it as ambiguous: skip auto-cat and force user review.
+        val merchantIsAmbiguous = transactionDao.distinctCategoryNamesForToken(token) > 1
+        // Rules persist a categoryId across cycles, but each cycle has its own category rows. Map
+        // the rule's category to the same-named category in the cycle that contains this txn.
+        val categoryId: Long? = run {
+            if (merchantIsAmbiguous) return@run null
+            val ruleCategoryId = rule?.categoryId ?: return@run null
+            val ruleCategory = categoryDao.getById(ruleCategoryId)
+            val txnCycle = cycleDao.getByEpochDay(fields.dateEpochDay)
+            if (ruleCategory == null || txnCycle == null) return@run null
+            if (ruleCategory.cycleId == txnCycle.id) ruleCategory.id
+            else categoryDao.getByCycleAndName(txnCycle.id, ruleCategory.name)?.id
+        }
         val parsedCurrency = fields.currency.uppercase(Locale.ROOT)
         val amountMilliJod = CurrencyToJodConverter.toMilliJod(fields.amountMilliJod, parsedCurrency) ?: return
         val status =
             when {
                 parsedCurrency != "JOD" -> TxStatus.NEEDS_REVIEW
+                merchantIsAmbiguous -> TxStatus.NEEDS_REVIEW
                 categoryId != null -> TxStatus.AUTO
                 confidence >= PrdConstants.CONFIDENCE_AUTO_MIN -> TxStatus.AUTO
                 else -> TxStatus.NEEDS_REVIEW
