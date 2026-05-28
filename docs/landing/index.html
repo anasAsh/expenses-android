@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Expenses — Quiet, on-device budget tracking for Android</title>
+  <meta name="description" content="Expenses turns your bank SMS into a clean cycle-based budget. On-device, JOD-first, no accounts, no ads, no cloud." />
+  <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)" />
+  <meta property="og:title" content="Expenses — Quiet budget tracking for Android" />
+  <meta property="og:description" content="Bank SMS becomes a clean cycle-based budget. On-device, JOD-first, no accounts, no ads, no cloud." />
+  <meta property="og:type" content="website" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&family=Source+Sans+3:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header" role="banner">
+    <div class="container nav">
+      <a class="brand" href="#top" aria-label="Expenses home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12c2-3 5-5 9-5s7 2 9 5" />
+            <path d="M3 18c2-3 5-5 9-5s7 2 9 5" />
+            <circle cx="12" cy="7" r="1.4" fill="currentColor" />
+          </svg>
+        </span>
+        <span class="brand-name">Expenses</span>
+      </a>
+      <nav aria-label="Primary">
+        <ul class="nav-list">
+          <li><a href="#how">How it works</a></li>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#privacy">Privacy</a></li>
+          <li><a href="#faq">FAQ</a></li>
+          <li>
+            <a class="btn btn-ghost" href="https://github.com/anasAsh/expenses-android" target="_blank" rel="noopener">
+              GitHub
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section id="top" class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <span class="eyebrow">v0.2.0 — Android · Open source</span>
+          <h1>A quiet budget tracker that reads your bank SMS so you don't have to.</h1>
+          <p class="lede">
+            Expenses parses Arab Bank SMS into categorized spending across
+            <strong>your own cycles</strong> — not arbitrary calendar months. Everything
+            stays on your phone. No accounts. No cloud. No ads.
+          </p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="https://github.com/anasAsh/expenses-android/releases/latest" target="_blank" rel="noopener">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" />
+              </svg>
+              Download APK
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/anasAsh/expenses-android" target="_blank" rel="noopener">
+              View on GitHub
+            </a>
+          </div>
+          <ul class="hero-meta" aria-label="At a glance">
+            <li><span class="dot dot-good" aria-hidden="true"></span>On-device only</li>
+            <li><span class="dot dot-good" aria-hidden="true"></span>JOD-first, multi-currency aware</li>
+            <li><span class="dot dot-good" aria-hidden="true"></span>Open source · Apache-style</li>
+          </ul>
+        </div>
+
+        <div class="hero-mockup" aria-hidden="true">
+          <div class="phone">
+            <div class="phone-notch"></div>
+            <div class="phone-screen">
+              <div class="phone-status">
+                <span>9:41</span>
+                <span class="phone-status-icons">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M2 17h3v3H2zm5-3h3v6H7zm5-4h3v10h-3zm5-5h3v15h-3z"/></svg>
+                </span>
+              </div>
+              <header class="phone-header">
+                <div>
+                  <p class="phone-eyebrow">May 1 → May 31</p>
+                  <h3 class="phone-title">Spent this cycle</h3>
+                </div>
+                <span class="phone-pill">On pace</span>
+              </header>
+              <div class="phone-amount">
+                <span class="phone-amount-major">412.350</span>
+                <span class="phone-amount-currency">JOD</span>
+              </div>
+              <div class="phone-bar" role="img" aria-label="Burn-down">
+                <span class="phone-bar-fill" style="width:62%"></span>
+              </div>
+              <p class="phone-footnote">62% of 660.000 — 11 days left</p>
+              <ul class="phone-cats">
+                <li>
+                  <span class="phone-cat-name">Groceries</span>
+                  <span class="phone-cat-bar"><span style="width:88%"></span></span>
+                  <span class="phone-cat-amt">132 / 150</span>
+                </li>
+                <li>
+                  <span class="phone-cat-name">Transport</span>
+                  <span class="phone-cat-bar"><span style="width:54%"></span></span>
+                  <span class="phone-cat-amt">38 / 70</span>
+                </li>
+                <li>
+                  <span class="phone-cat-name">Dining</span>
+                  <span class="phone-cat-bar warn"><span style="width:96%"></span></span>
+                  <span class="phone-cat-amt">96 / 100</span>
+                </li>
+                <li>
+                  <span class="phone-cat-name">Bills</span>
+                  <span class="phone-cat-bar"><span style="width:30%"></span></span>
+                  <span class="phone-cat-amt">45 / 150</span>
+                </li>
+              </ul>
+              <div class="phone-tile">
+                <div>
+                  <p class="phone-tile-title">Needs review</p>
+                  <p class="phone-tile-meta">In this cycle</p>
+                </div>
+                <span class="phone-tile-num">3</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="how" class="section">
+      <div class="container">
+        <header class="section-head">
+          <p class="eyebrow">How it works</p>
+          <h2>Three steps. Then it just runs.</h2>
+        </header>
+        <ol class="steps">
+          <li>
+            <div class="step-num" aria-hidden="true">1</div>
+            <h3>Grant SMS permission once</h3>
+            <p>Expenses listens only for your bank's SMS. Nothing leaves the device — no Google account, no API key, no analytics.</p>
+          </li>
+          <li>
+            <div class="step-num" aria-hidden="true">2</div>
+            <h3>Define a cycle &amp; categories</h3>
+            <p>A cycle is whatever period matches <em>your</em> pay schedule — May 5 → June 4, or 1st-of-the-month, or anything else. Set per-category targets in JOD.</p>
+          </li>
+          <li>
+            <div class="step-num" aria-hidden="true">3</div>
+            <h3>Spend — Expenses categorizes</h3>
+            <p>Each transaction lands in the right bucket via merchant rules you build with one tap. Foreign-currency or low-confidence rows go to <strong>Needs review</strong>.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="features" class="section section-muted">
+      <div class="container">
+        <header class="section-head">
+          <p class="eyebrow">What's inside</p>
+          <h2>Built for the way you actually spend.</h2>
+          <p class="section-lede">No double-entry accounting, no envelope theology — just one screen that tells you where the cycle is going.</p>
+        </header>
+
+        <div class="feature-grid">
+          <article class="feature">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="5" width="18" height="14" rx="2" />
+                <path d="M3 10h18" />
+                <path d="M8 15h2" />
+              </svg>
+            </div>
+            <h3>SMS-first ingestion</h3>
+            <p>Arab Bank English &amp; Arabic "Click" formats parse out of the box. Add your own regex template for any other bank.</p>
+          </article>
+
+          <article class="feature">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" />
+              </svg>
+            </div>
+            <h3>Cycles, not calendar months</h3>
+            <p>Define a budget period that matches your salary cycle. Roll forward with one tap — categories, targets, and merchant rules carry over.</p>
+          </article>
+
+          <article class="feature">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 17l6-6 4 4 8-8" />
+                <path d="M14 7h7v7" />
+              </svg>
+            </div>
+            <h3>Predictive alerts</h3>
+            <p>70% notice → 85% approaching → 100% exceeded. A cycle-end projection flags categories drifting over pace before they overshoot.</p>
+          </article>
+
+          <article class="feature">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2 4 5v6c0 5 3.5 9 8 11 4.5-2 8-6 8-11V5z" />
+                <path d="m9 12 2 2 4-4" />
+              </svg>
+            </div>
+            <h3>Smart de-duplication</h3>
+            <p>Pending → settled and merchant-name jitter are handled by a SHA-256 dedup hash plus a ±5-minute amount/card window — nothing is double-counted.</p>
+          </article>
+
+          <article class="feature">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 6h18" />
+                <path d="m7 12 3 3 7-7" />
+                <path d="M3 18h18" />
+              </svg>
+            </div>
+            <h3>One-tap rules</h3>
+            <p>Assign a merchant once and Expenses back-applies it to every uncategorized row in the same cycle. No spreadsheet maintenance.</p>
+          </article>
+
+          <article class="feature">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3v18" />
+                <path d="M5 8h11a3 3 0 0 1 0 6H8a3 3 0 0 0 0 6h11" />
+              </svg>
+            </div>
+            <h3>Multi-currency, JOD-anchored</h3>
+            <p>USD / EUR / GBP / SAR / AED / QAR / KWD / BHD / OMR convert offline to milli-JOD. Foreign-currency rows are flagged for review so you stay in control.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="privacy" class="section">
+      <div class="container privacy-grid">
+        <div>
+          <p class="eyebrow">Privacy</p>
+          <h2>Your finances never leave the phone.</h2>
+          <p class="section-lede">
+            Expenses has no backend. No telemetry. No third-party SDKs. The SMS broadcast receiver is the only network-adjacent surface, and it reads — never sends.
+          </p>
+          <ul class="check-list">
+            <li>No login, no account, no cloud sync.</li>
+            <li>No analytics, no crash reporting, no ads.</li>
+            <li>SMS bodies stay in your local Room database.</li>
+            <li>Optional SAF-folder backup is yours to enable — and yours to point anywhere.</li>
+          </ul>
+        </div>
+        <aside class="privacy-card" aria-label="Permissions used">
+          <h3>Permissions</h3>
+          <dl class="perm-list">
+            <div>
+              <dt>RECEIVE_SMS / READ_SMS</dt>
+              <dd>Parse bank SMS into transactions. The app filters for known bank senders before reading.</dd>
+            </div>
+            <div>
+              <dt>POST_NOTIFICATIONS</dt>
+              <dd>Send your own threshold + projection alerts. Quiet hours: 22:00–08:00.</dd>
+            </div>
+            <div>
+              <dt>Storage Access Framework (optional)</dt>
+              <dd>If you opt in, the daily worker copies the SQLite file to a folder you pick.</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </section>
+
+    <section id="faq" class="section section-muted">
+      <div class="container">
+        <header class="section-head">
+          <p class="eyebrow">FAQ</p>
+          <h2>Common questions.</h2>
+        </header>
+        <div class="faq">
+          <details>
+            <summary>Which banks are supported?</summary>
+            <p>Arab Bank's English card SMS and Arabic "Click" credit notifications are seeded out of the box. Any other bank works via a user-configurable regex template you can paste into Settings.</p>
+          </details>
+          <details>
+            <summary>Is there an iPhone version?</summary>
+            <p>No. Expenses depends on Android's SMS broadcast receiver — iOS does not expose the same hook to apps.</p>
+          </details>
+          <details>
+            <summary>How is this different from Spendee / Money Manager / etc.?</summary>
+            <p>No subscription, no cloud, no ads. The category model is built around <em>cycles</em> rather than calendar months, so a salary-cycle person isn't fighting the UI on the 5th of every month.</p>
+          </details>
+          <details>
+            <summary>How do I install the APK?</summary>
+            <p>Download from the GitHub release, then enable "Install unknown apps" for your browser the first time Android prompts you. The repository's <code>README.md</code> walks through verifying the build from source if you'd rather not trust the artifact.</p>
+          </details>
+          <details>
+            <summary>Will there be a Play Store listing?</summary>
+            <p>Possibly. Until then, GitHub releases are the canonical distribution channel.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-band">
+      <div class="container cta-band-inner">
+        <div>
+          <h2>Try it on your next paycheck cycle.</h2>
+          <p>Side-loadable APK · ~6 MB · Android 8+</p>
+        </div>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/anasAsh/expenses-android/releases/latest" target="_blank" rel="noopener">Download v0.2.0</a>
+          <a class="btn btn-ghost" href="https://github.com/anasAsh/expenses-android/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <p class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12c2-3 5-5 9-5s7 2 9 5" /><path d="M3 18c2-3 5-5 9-5s7 2 9 5" />
+              <circle cx="12" cy="7" r="1.4" fill="currentColor" />
+            </svg>
+          </span>
+          <span class="brand-name">Expenses</span>
+        </p>
+        <p class="footer-note">Built by Anas. Open source on GitHub.</p>
+      </div>
+      <nav aria-label="Footer">
+        <ul>
+          <li><a href="https://github.com/anasAsh/expenses-android" target="_blank" rel="noopener">Source</a></li>
+          <li><a href="https://github.com/anasAsh/expenses-android/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a></li>
+          <li><a href="https://github.com/anasAsh/expenses-android/blob/main/Budget_Tracker_PRD.md" target="_blank" rel="noopener">PRD</a></li>
+          <li><a href="https://github.com/anasAsh/expenses-android/issues" target="_blank" rel="noopener">Issues</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="container footer-bottom">
+      <p>© <span id="year"></span> Expenses. Apache-style license.</p>
+    </div>
+  </footer>
+
+  <script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>
