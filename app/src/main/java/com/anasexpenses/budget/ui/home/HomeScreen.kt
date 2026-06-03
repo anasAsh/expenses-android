@@ -28,7 +28,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,7 +46,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anasexpenses.budget.R
 import com.anasexpenses.budget.domain.money.formatJodFromMilli
-import com.anasexpenses.budget.ui.components.CategoryProgressCard
 import com.anasexpenses.budget.ui.components.Coachmark
 import com.anasexpenses.budget.ui.permissions.SmsBankPermissionBanner
 import com.anasexpenses.budget.ui.theme.LocalSpacing
@@ -57,16 +55,17 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.launch
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
-    onCategoryClick: (Long) -> Unit = {},
-    onEditCategory: (Long) -> Unit = {},
+    onTransactionClick: (Long) -> Unit = {},
     onNeedsReviewClick: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
     tourViewModel: FirstLaunchTourViewModel = hiltViewModel(),
 ) {
     val rows by viewModel.rows.collectAsStateWithLifecycle()
+    val cycleTransactions by viewModel.cycleTransactions.collectAsStateWithLifecycle()
     val tourCompleted by tourViewModel.tourCompleted.collectAsStateWithLifecycle()
     val cycleBudget by viewModel.cycleBudgetSummary.collectAsStateWithLifecycle()
     val unassignedSpend by viewModel.unassignedSpendMilliJod.collectAsStateWithLifecycle()
@@ -89,18 +88,17 @@ fun HomeScreen(
         return "$start → $end"
     }
 
-    var addOpen by remember { mutableStateOf(false) }
-    var categoryName by remember { mutableStateOf("") }
-    var targetText by remember { mutableStateOf("") }
-    var excluded by remember { mutableStateOf(false) }
-    var targetError by remember { mutableStateOf(false) }
+    var manualOpen by remember { mutableStateOf(false) }
+    var manualMerchant by remember { mutableStateOf("") }
+    var manualAmount by remember { mutableStateOf("") }
+    var manualCategoryId by remember { androidx.compose.runtime.mutableLongStateOf(-1L) }
+    var manualParseFailed by remember { mutableStateOf(false) }
 
     var cyclePickerOpen by remember { mutableStateOf(false) }
     var copyConfirmOpen by remember { mutableStateOf(false) }
     var editingCycle by remember {
         mutableStateOf<com.anasexpenses.budget.data.local.entity.CycleEntity?>(null)
     }
-    var deleteCategoryRow by remember { mutableStateOf<CategorySpendRow?>(null) }
 
     val context = LocalContext.current
     val appName = stringResource(R.string.app_name)
@@ -135,6 +133,10 @@ fun HomeScreen(
     val fabExtended by remember {
         derivedStateOf { listState.firstVisibleItemScrollOffset == 0 }
     }
+    val dayFormatter = remember { DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault()) }
+    val todayLabel = stringResource(R.string.transactions_day_today)
+    val yesterdayLabel = stringResource(R.string.transactions_day_yesterday)
+    val todayDate = LocalDate.now()
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -143,16 +145,19 @@ fun HomeScreen(
             ExtendedFloatingActionButton(
                 expanded = fabExtended,
                 onClick = {
-                    targetError = false
-                    addOpen = true
+                    manualMerchant = ""
+                    manualAmount = ""
+                    manualCategoryId = -1L
+                    manualParseFailed = false
+                    manualOpen = true
                 },
                 icon = {
                     Icon(
                         Icons.Default.Add,
-                        contentDescription = stringResource(R.string.home_add_category),
+                        contentDescription = stringResource(R.string.home_add_transaction),
                     )
                 },
-                text = { Text(stringResource(R.string.home_add_category)) },
+                text = { Text(stringResource(R.string.home_add_transaction)) },
             )
         },
     ) { padding ->
@@ -261,33 +266,51 @@ fun HomeScreen(
                 }
             }
 
-            if (rows.isEmpty()) {
-                item("empty_state") {
-                    EmptyCategoriesCard(
-                        canCopy = previousCycleHasCategories,
-                        onCopyClick = runCopyFromLastCycle,
-                        onAddClick = {
-                            targetError = false
-                            addOpen = true
-                        },
-                    )
+            item("transactions_section_header") {
+                Text(
+                    text = stringResource(R.string.home_transactions_section),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+
+            if (cycleTransactions.isEmpty()) {
+                item("transactions_empty") {
+                    androidx.compose.material3.Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.home_transactions_empty_body),
+                            modifier = Modifier.padding(s.lg),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             } else {
-                item("at_risk_header") {
-                    Text(
-                        text = stringResource(R.string.home_at_risk_section),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-
-                items(rows, key = { it.category.id }) { row ->
-                    CategoryProgressCard(
-                        category = row.category,
-                        spentMilliJod = row.spentMilliJod,
-                        onClick = { onCategoryClick(row.category.id) },
-                        onEditClick = { onEditCategory(row.category.id) },
-                        onDeleteClick = { deleteCategoryRow = row },
-                    )
+                val grouped = com.anasexpenses.budget.ui.transactions.groupByDay(cycleTransactions)
+                grouped.forEach { (day, txns) ->
+                    stickyHeader(key = "day-${day.toEpochDay()}") {
+                        val text = when (day) {
+                            todayDate -> todayLabel
+                            todayDate.minusDays(1) -> yesterdayLabel
+                            else -> day.format(dayFormatter)
+                        }
+                        Text(
+                            text = text,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = s.xs),
+                        )
+                    }
+                    items(txns, key = { it.id }) { t ->
+                        com.anasexpenses.budget.ui.components.TransactionRow(
+                            transaction = t,
+                            onClick = { onTransactionClick(t.id) },
+                        )
+                    }
                 }
             }
         }
@@ -299,35 +322,6 @@ fun HomeScreen(
         body = stringResource(R.string.coachmark_fab_body),
         actionLabel = stringResource(R.string.coachmark_dismiss),
     )
-
-    val pendingDelete = deleteCategoryRow
-    if (pendingDelete != null) {
-        AlertDialog(
-            onDismissRequest = { deleteCategoryRow = null },
-            title = { Text(stringResource(R.string.home_delete_category_title)) },
-            text = {
-                Text(
-                    stringResource(R.string.home_delete_category_body, pendingDelete.category.name),
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val id = pendingDelete.category.id
-                        deleteCategoryRow = null
-                        scope.launch {
-                            viewModel.deleteCategory(id) {}
-                        }
-                    },
-                ) { Text(stringResource(R.string.home_delete_category_confirm)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { deleteCategoryRow = null }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            },
-        )
-    }
 
     if (cyclePickerOpen) {
         AlertDialog(
@@ -463,127 +457,84 @@ fun HomeScreen(
         )
     }
 
-    if (addOpen) {
+    if (manualOpen) {
         AlertDialog(
-            onDismissRequest = { addOpen = false },
-            title = { Text(stringResource(R.string.home_add_category_title)) },
+            onDismissRequest = { manualOpen = false },
+            title = { Text(stringResource(R.string.manual_entry_add)) },
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(s.md),
                 ) {
+                    selectedCycle?.let {
+                        Text(
+                            text = stringResource(
+                                R.string.category_edit_cycle_line,
+                                formatCycleRange(it.startEpochDay, it.endEpochDay),
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     OutlinedTextField(
-                        value = categoryName,
-                        onValueChange = { categoryName = it },
+                        value = manualMerchant,
+                        onValueChange = { manualMerchant = it; manualParseFailed = false },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.category_name_label)) },
+                        label = { Text(stringResource(R.string.manual_entry_merchant_label)) },
                         singleLine = true,
                     )
                     OutlinedTextField(
-                        value = targetText,
-                        onValueChange = { targetText = it; targetError = false },
+                        value = manualAmount,
+                        onValueChange = { manualAmount = it; manualParseFailed = false },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.category_target_jod_label)) },
-                        supportingText = if (targetError) {
-                            { Text(stringResource(R.string.category_target_invalid)) }
-                        } else null,
-                        isError = targetError,
+                        label = { Text(stringResource(R.string.manual_entry_amount_label)) },
+                        supportingText = {
+                            Text(
+                                if (manualParseFailed)
+                                    stringResource(R.string.manual_entry_parse_failed)
+                                else stringResource(R.string.manual_entry_amount_help),
+                            )
+                        },
+                        isError = manualParseFailed,
                         singleLine = true,
                     )
-                    CategoryRowSwitch(
-                        label = stringResource(R.string.category_excluded_label),
-                        checked = excluded,
-                        onCheckedChange = { excluded = it },
+                    com.anasexpenses.budget.ui.components.CategoryDropdownField(
+                        categories = rows.map { it.category },
+                        selectedCategoryId = manualCategoryId,
+                        onCategoryIdChange = { manualCategoryId = it },
+                        label = stringResource(R.string.transactions_category_pick),
+                        includeUnassigned = true,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        viewModel.addCategory(categoryName, targetText, excluded) { ok ->
+                        viewModel.insertManualEntry(
+                            merchant = manualMerchant,
+                            amountJodText = manualAmount,
+                            categoryId = manualCategoryId.takeIf { it > 0L },
+                        ) { ok ->
                             if (ok) {
-                                addOpen = false
-                                categoryName = ""
-                                targetText = ""
-                                excluded = false
-                                targetError = false
+                                manualOpen = false
+                                manualMerchant = ""
+                                manualAmount = ""
+                                manualCategoryId = -1L
+                                manualParseFailed = false
                             } else {
-                                targetError = true
+                                manualParseFailed = true
                             }
                         }
                     },
                 ) { Text(stringResource(android.R.string.ok)) }
             },
             dismissButton = {
-                TextButton(
-                    onClick = {
-                        addOpen = false
-                        categoryName = ""
-                        targetText = ""
-                        excluded = false
-                        targetError = false
-                    },
-                ) { Text(stringResource(android.R.string.cancel)) }
+                TextButton(onClick = { manualOpen = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
             },
         )
-    }
-}
-
-@Composable
-private fun CategoryRowSwitch(
-    label: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(label, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
-    }
-}
-
-@Composable
-private fun EmptyCategoriesCard(
-    canCopy: Boolean,
-    onCopyClick: () -> Unit,
-    onAddClick: () -> Unit,
-) {
-    val s = LocalSpacing.current
-    androidx.compose.material3.Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-    ) {
-        Column(
-            modifier = Modifier.padding(s.lg),
-            verticalArrangement = Arrangement.spacedBy(s.sm),
-        ) {
-            Text(
-                text = stringResource(R.string.home_copy_empty_title),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Text(
-                text = stringResource(R.string.home_copy_empty_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(s.sm),
-            ) {
-                androidx.compose.material3.FilledTonalButton(
-                    onClick = onCopyClick,
-                    enabled = canCopy,
-                    modifier = Modifier.weight(1f),
-                ) { Text(stringResource(R.string.home_copy_last_cycle)) }
-                TextButton(
-                    onClick = onAddClick,
-                    modifier = Modifier.weight(1f),
-                ) { Text(stringResource(R.string.home_add_category)) }
-            }
-        }
     }
 }
 

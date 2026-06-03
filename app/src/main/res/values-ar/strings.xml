@@ -3,7 +3,12 @@
     <string name="app_name">Expenses</string>
     <string name="nav_home">الرئيسية</string>
     <string name="nav_transactions">المعاملات</string>
+    <string name="nav_categories">الفئات</string>
     <string name="nav_settings">الإعدادات</string>
+    <string name="categories_title">الفئات</string>
+    <string name="home_transactions_section">المعاملات</string>
+    <string name="home_transactions_empty_body">لا توجد معاملات في هذه الدورة بعد — ستظهر هنا عند ورود رسائل البنك أو بالضغط على +.</string>
+    <string name="home_add_transaction">إضافة معاملة</string>
     <!-- Icon-only a11y labels -->
     <string name="icon_back">رجوع</string>
     <string name="icon_close">إغلاق</string>
