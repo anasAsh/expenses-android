@@ -101,7 +101,10 @@ fun TransactionsScreen(
     val s = LocalSpacing.current
 
     val needsReviewCount = remember(transactions) {
-        transactions.count { it.status == TxStatus.NEEDS_REVIEW }
+        transactions.count {
+            it.status != TxStatus.DISMISSED &&
+                (it.status == TxStatus.NEEDS_REVIEW || it.categoryId == null)
+        }
     }
 
     val visibleTransactions by remember(transactions, search, chip) {
@@ -109,7 +112,8 @@ fun TransactionsScreen(
             transactions.asSequence()
                 .filter { t ->
                     when (chip) {
-                        "needs" -> t.status == TxStatus.NEEDS_REVIEW
+                        "needs" -> t.status != TxStatus.DISMISSED &&
+                            (t.status == TxStatus.NEEDS_REVIEW || t.categoryId == null)
                         else -> true
                     }
                 }
