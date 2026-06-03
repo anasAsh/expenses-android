@@ -124,6 +124,21 @@ class HomeViewModel @Inject constructor(
             CycleBudgetSummary(0L, 0L),
         )
 
+    /** Non-dismissed transactions in the visible cycle, ordered newest-first. Drives the Home list. */
+    val cycleTransactions: StateFlow<List<TransactionEntity>> =
+        selectedCycle.flatMapLatest { cycle ->
+            if (cycle == null) flowOf(emptyList()) else
+                transactionRepository.observeTransactionsInCycle(cycle.id).map { transactions ->
+                    transactions
+                        .filter { it.status != TxStatus.DISMISSED }
+                        .sortedWith(
+                            compareByDescending<TransactionEntity> { it.dateEpochDay }
+                                .thenByDescending { it.timeSecondOfDay }
+                                .thenByDescending { it.id },
+                        )
+                }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     /** Spend in transactions with no category (non-dismissed), signed milli-JOD. */
     val unassignedSpendMilliJod: StateFlow<Long> =
         selectedCycle.flatMapLatest { cycle ->
@@ -269,6 +284,30 @@ class HomeViewModel @Inject constructor(
     fun deleteCycle(cycleId: Long, onResult: (Boolean) -> Unit) {
         viewModelScope.launch {
             val ok = cycleRepository.deleteCycle(cycleId)
+            onResult(ok)
+        }
+    }
+
+    /**
+     * Manual transaction add from Home's FAB. Lands on today's date clamped to the selected
+     * cycle (so the row is always visible to the user).
+     */
+    fun insertManualEntry(
+        merchant: String,
+        amountJodText: String,
+        categoryId: Long?,
+        onResult: (Boolean) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val cycleId = selectedCycle.value?.id
+            if (cycleId == null) { onResult(false); return@launch }
+            val milli = runCatching {
+                JodMoney.parseToMilliJod(amountJodText.trim().replace(',', '.'))
+            }.getOrNull()
+            val ok = !merchant.isBlank() && milli != null && milli > 0L &&
+                runCatching {
+                    transactionRepository.insertManualEntry(merchant.trim(), milli, categoryId, cycleId)
+                }.getOrDefault(false)
             onResult(ok)
         }
     }

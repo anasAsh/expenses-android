@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
@@ -37,6 +37,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
+import com.anasexpenses.budget.ui.categories.CategoriesScreen
 import com.anasexpenses.budget.ui.home.HomeScreen
 import com.anasexpenses.budget.ui.navigation.Route
 import com.anasexpenses.budget.ui.permissions.PostNotificationsPermissionEffect
@@ -112,7 +113,7 @@ private fun BudgetRootScaffold() {
     }
 
     val homeLabel = stringResource(R.string.nav_home)
-    val transactionsLabel = stringResource(R.string.nav_transactions)
+    val categoriesLabel = stringResource(R.string.nav_categories)
     val settingsLabel = stringResource(R.string.nav_settings)
 
     fun navigateTopLevel(route: String) {
@@ -132,19 +133,24 @@ private fun BudgetRootScaffold() {
                         icon = Icons.Default.Home,
                         iconContentDescription = homeLabel,
                         label = homeLabel,
-                        selected = currentDestination?.hierarchy?.any { it.route == Route.Home.route } == true,
+                        selected = currentDestination?.route?.let { r ->
+                            r == Route.Home.route ||
+                                r == Route.Transactions.route ||
+                                r == Route.TransactionsNeedsReview.route ||
+                                r.startsWith("transactionEdit/")
+                        } == true,
                         onClick = { navigateTopLevel(Route.Home.route) },
                     ),
                     BudgetNavItem(
-                        icon = Icons.AutoMirrored.Filled.List,
-                        iconContentDescription = transactionsLabel,
-                        label = transactionsLabel,
+                        icon = Icons.Default.Category,
+                        iconContentDescription = categoriesLabel,
+                        label = categoriesLabel,
                         selected = currentDestination?.route?.let { r ->
-                            r == Route.Transactions.route ||
-                                r == Route.TransactionsNeedsReview.route ||
-                                r.startsWith("transactions/category/")
+                            r == Route.Categories.route ||
+                                r.startsWith("transactions/category/") ||
+                                r.startsWith("categoryEdit/")
                         } == true,
-                        onClick = { navigateTopLevel(Route.Transactions.route) },
+                        onClick = { navigateTopLevel(Route.Categories.route) },
                     ),
                     BudgetNavItem(
                         icon = Icons.Default.Settings,
@@ -169,11 +175,8 @@ private fun BudgetRootScaffold() {
                 ),
             ) {
                 HomeScreen(
-                    onCategoryClick = { categoryId ->
-                        navController.navigate(Route.TransactionsForCategory.routeWithArgs(categoryId))
-                    },
-                    onEditCategory = { categoryId ->
-                        navController.navigate(Route.CategoryEdit.routeWithArgs(categoryId))
+                    onTransactionClick = { id ->
+                        navController.navigate(Route.TransactionEdit.routeWithArgs(id))
                     },
                     onNeedsReviewClick = {
                         navController.navigate(Route.TransactionsNeedsReview.route) {
@@ -181,6 +184,17 @@ private fun BudgetRootScaffold() {
                             launchSingleTop = true
                             restoreState = true
                         }
+                    },
+                )
+            }
+            composable(Route.Categories.route) {
+                CategoriesScreen(
+                    onCycleClick = { navigateTopLevel(Route.Home.route) },
+                    onCategoryClick = { categoryId ->
+                        navController.navigate(Route.TransactionsForCategory.routeWithArgs(categoryId))
+                    },
+                    onEditCategory = { categoryId ->
+                        navController.navigate(Route.CategoryEdit.routeWithArgs(categoryId))
                     },
                 )
             }
