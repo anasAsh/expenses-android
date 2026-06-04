@@ -3,9 +3,11 @@ package com.anasexpenses.budget.ui.transactions
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.anasexpenses.budget.data.AccountRepository
 import com.anasexpenses.budget.data.CategoryRepository
 import com.anasexpenses.budget.data.CycleRepository
 import com.anasexpenses.budget.data.TransactionRepository
+import com.anasexpenses.budget.data.local.entity.AccountEntity
 import com.anasexpenses.budget.data.local.entity.CategoryEntity
 import com.anasexpenses.budget.data.local.entity.CycleEntity
 import com.anasexpenses.budget.data.local.entity.TransactionEntity
@@ -32,6 +34,7 @@ class TransactionsViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     categoryRepository: CategoryRepository,
     cycleRepository: CycleRepository,
+    accountRepository: AccountRepository,
     private val transactionRepository: TransactionRepository,
     private val userPreferencesRepository: UserPreferencesRepository,
 ) : ViewModel() {
@@ -39,6 +42,10 @@ class TransactionsViewModel @Inject constructor(
     /** When non-null, list is restricted to this category for the selected cycle. */
     val filterCategoryId: Long? =
         savedStateHandle.get<Long>("categoryId")?.takeIf { it > 0L }
+
+    /** When non-null, list is restricted to this account (across the selected cycle). */
+    val filterAccountId: Long? =
+        savedStateHandle.get<Long>("accountId")?.takeIf { it > 0L }
 
     val selectedCycle: StateFlow<CycleEntity?> =
         combine(
@@ -63,15 +70,23 @@ class TransactionsViewModel @Inject constructor(
     val transactions: StateFlow<List<TransactionEntity>> =
         cycleTransactionsAll
             .map { list ->
-                val fid = filterCategoryId
-                val filtered =
-                    if (fid != null) list.filter { it.categoryId == fid } else list
+                val cid = filterCategoryId
+                val aid = filterAccountId
+                val filtered = list.asSequence()
+                    .let { if (cid != null) it.filter { t -> t.categoryId == cid } else it }
+                    .let { if (aid != null) it.filter { t -> t.accountId == aid || t.transferAccountId == aid } else it }
+                    .toList()
                 filtered.sortedWith(
                     compareByDescending<TransactionEntity> { it.dateEpochDay }
                         .thenByDescending { it.timeSecondOfDay }
                         .thenByDescending { it.id },
                 )
             }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** All accounts (global, not cycle-scoped). Used to render account names on rows. */
+    val accounts: StateFlow<List<AccountEntity>> =
+        accountRepository.observeAccounts()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val categoriesRaw: StateFlow<List<CategoryEntity>> =

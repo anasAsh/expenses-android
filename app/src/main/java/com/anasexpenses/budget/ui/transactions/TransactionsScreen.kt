@@ -74,10 +74,15 @@ fun TransactionsScreen(
 ) {
     val transactions by viewModel.transactions.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val accounts by viewModel.accounts.collectAsStateWithLifecycle()
     val selectedCycle by viewModel.selectedCycle.collectAsStateWithLifecycle()
     val filterCategoryId = viewModel.filterCategoryId
+    val filterAccountId = viewModel.filterAccountId
     val filterCategoryName =
         filterCategoryId?.let { fid -> categories.find { it.id == fid }?.name }
+    val filterAccountName =
+        filterAccountId?.let { aid -> accounts.find { it.id == aid }?.name }
+    val accountNamesById = remember(accounts) { accounts.associate { it.id to it.name } }
 
     var manualOpen by remember { mutableStateOf(false) }
     var manualMerchant by remember { mutableStateOf("") }
@@ -139,13 +144,16 @@ fun TransactionsScreen(
         modifier = modifier.fillMaxSize(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            if (filterCategoryId != null) {
+            if (filterCategoryId != null || filterAccountId != null) {
+                val title = when {
+                    filterCategoryName != null -> stringResource(R.string.transactions_category_filter, filterCategoryName)
+                    filterAccountName != null -> stringResource(R.string.transactions_account_filter, filterAccountName)
+                    else -> stringResource(R.string.transactions_title)
+                }
                 TopAppBar(
                     title = {
                         Text(
-                            filterCategoryName?.let {
-                                stringResource(R.string.transactions_category_filter, it)
-                            } ?: stringResource(R.string.transactions_title),
+                            title,
                             style = MaterialTheme.typography.titleLarge,
                             maxLines = 2,
                         )
@@ -177,7 +185,7 @@ fun TransactionsScreen(
                 .padding(padding)
                 .fillMaxSize(),
         ) {
-            if (filterCategoryId == null) {
+            if (filterCategoryId == null && filterAccountId == null) {
                 Text(
                     stringResource(R.string.transactions_title),
                     style = MaterialTheme.typography.headlineSmall,
@@ -255,6 +263,7 @@ fun TransactionsScreen(
                                     assignCatId = t.categoryId ?: -1L
                                     assignOpen = true
                                 },
+                                accountNamesById = accountNamesById,
                             )
                         }
                     }

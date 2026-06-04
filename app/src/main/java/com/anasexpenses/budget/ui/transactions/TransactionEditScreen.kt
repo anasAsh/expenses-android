@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +36,7 @@ import com.anasexpenses.budget.R
 import com.anasexpenses.budget.data.local.entity.CategoryEntity
 import com.anasexpenses.budget.data.local.entity.TxStatus
 import com.anasexpenses.budget.domain.money.formatJodFromMilli
+import com.anasexpenses.budget.ui.components.AccountDropdownField
 import com.anasexpenses.budget.ui.components.BudgetButton
 import com.anasexpenses.budget.ui.components.BudgetDestructiveButton
 import com.anasexpenses.budget.ui.components.BudgetModalBottomSheet
@@ -53,6 +55,8 @@ fun TransactionEditScreen(
 ) {
     val entity by viewModel.transaction.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val accounts by viewModel.accounts.collectAsStateWithLifecycle()
+    val backApplyCount by viewModel.backApplyCandidateCount.collectAsStateWithLifecycle()
 
     if (entity == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -72,16 +76,28 @@ fun TransactionEditScreen(
     var isRefund by remember(initial.id) { mutableStateOf(initial.isRefund) }
     var dismissed by remember(initial.id) { mutableStateOf(initial.status == TxStatus.DISMISSED) }
     var categoryId by remember(initial.id) { mutableLongStateOf(initial.categoryId ?: -1L) }
+    var accountId by remember(initial.id) { mutableLongStateOf(initial.accountId ?: 0L) }
+    var transferAccountId by remember(initial.id) { mutableLongStateOf(initial.transferAccountId ?: 0L) }
+    val identifierAlreadyMapped = remember(initial.id, initial.accountId, initial.cardLast4) {
+        initial.accountId != null && !initial.cardLast4.isNullOrEmpty()
+    }
+    val canRemember = !initial.cardLast4.isNullOrEmpty()
+    var rememberIdentifier by remember(initial.id) { mutableStateOf(canRemember && !identifierAlreadyMapped) }
+    var backApplyToSiblings by remember(initial.id) { mutableStateOf(false) }
     var fieldError by remember { mutableStateOf(false) }
     var deleteConfirmOpen by remember { mutableStateOf(false) }
     var discardOpen by remember { mutableStateOf(false) }
+
+    val isTransfer = transferAccountId > 0L
 
     val isDirty = merchantText != initial.merchant ||
         amountText != formatJodFromMilli(initial.amountMilliJod) ||
         dateText != LocalDate.ofEpochDay(initial.dateEpochDay).format(iso) ||
         isRefund != initial.isRefund ||
         dismissed != (initial.status == TxStatus.DISMISSED) ||
-        categoryId != (initial.categoryId ?: -1L)
+        categoryId != (initial.categoryId ?: -1L) ||
+        accountId != (initial.accountId ?: 0L) ||
+        transferAccountId != (initial.transferAccountId ?: 0L)
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -146,17 +162,70 @@ fun TransactionEditScreen(
                 Text(stringResource(R.string.transaction_edit_dismissed), modifier = Modifier.weight(1f))
                 Switch(checked = dismissed, onCheckedChange = { dismissed = it })
             }
-            Text(
-                stringResource(R.string.assign_category_title),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            categories.forEach { c ->
-                CategoryRow(
-                    c = c,
-                    selected = categoryId == c.id,
-                    onSelect = { categoryId = c.id },
+            if (accounts.isEmpty()) {
+                Text(
+                    stringResource(R.string.transaction_edit_no_accounts_yet),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            } else {
+                AccountDropdownField(
+                    accounts = accounts,
+                    selectedAccountId = if (accountId > 0L) accountId else 0L,
+                    onAccountIdChange = { accountId = it },
+                    label = stringResource(R.string.transaction_edit_account_label),
+                )
+                if (isTransfer) {
+                    AccountDropdownField(
+                        accounts = accounts,
+                        selectedAccountId = transferAccountId,
+                        onAccountIdChange = { transferAccountId = it },
+                        label = stringResource(R.string.transaction_edit_transfer_destination_label),
+                        excludeAccountId = accountId.takeIf { it > 0L },
+                    )
+                }
+                if (canRemember) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = rememberIdentifier,
+                            onCheckedChange = { rememberIdentifier = it },
+                        )
+                        Text(
+                            stringResource(R.string.transaction_edit_account_remember),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { rememberIdentifier = !rememberIdentifier },
+                        )
+                    }
+                }
+                if (canRemember && backApplyCount > 0) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = backApplyToSiblings,
+                            onCheckedChange = { backApplyToSiblings = it },
+                        )
+                        Text(
+                            stringResource(R.string.transaction_edit_account_back_apply, backApplyCount),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { backApplyToSiblings = !backApplyToSiblings },
+                        )
+                    }
+                }
+            }
+            if (!isTransfer) {
+                Text(
+                    stringResource(R.string.assign_category_title),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                categories.forEach { c ->
+                    CategoryRow(
+                        c = c,
+                        selected = categoryId == c.id,
+                        onSelect = { categoryId = c.id },
+                    )
+                }
             }
             if (fieldError) {
                 Text(
@@ -178,12 +247,16 @@ fun TransactionEditScreen(
                     label = stringResource(R.string.transaction_edit_save),
                     onClick = {
                         viewModel.save(
-                            merchantText,
-                            amountText,
-                            dateText,
-                            isRefund,
-                            dismissed,
-                            categoryId.takeIf { it > 0L },
+                            merchantText = merchantText,
+                            amountJodText = amountText,
+                            dateText = dateText,
+                            isRefund = isRefund,
+                            dismissed = dismissed,
+                            categoryId = categoryId.takeIf { it > 0L },
+                            accountId = accountId.takeIf { it > 0L },
+                            transferAccountId = transferAccountId.takeIf { it > 0L },
+                            rememberIdentifier = rememberIdentifier && canRemember,
+                            backApplyAccountToSiblings = backApplyToSiblings && canRemember,
                         ) { ok ->
                             if (ok) closeSheet() else fieldError = true
                         }
