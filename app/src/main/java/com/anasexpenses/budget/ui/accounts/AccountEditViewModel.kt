@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.anasexpenses.budget.data.AccountRepository
 import com.anasexpenses.budget.data.local.entity.AccountEntity
 import com.anasexpenses.budget.data.local.entity.AccountIdentifierEntity
+import com.anasexpenses.budget.data.local.entity.AccountKind
 import com.anasexpenses.budget.data.preferences.UserPreferencesRepository
 import com.anasexpenses.budget.domain.money.JodMoney
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -79,6 +80,7 @@ class AccountEditViewModel @Inject constructor(
 
     fun save(
         name: String,
+        kind: String,
         openingBalanceText: String,
         onResult: (AccountSaveResult) -> Unit,
     ) {
@@ -86,6 +88,10 @@ class AccountEditViewModel @Inject constructor(
         if (trimmed.isEmpty()) {
             onResult(AccountSaveResult.InvalidName)
             return
+        }
+        val resolvedKind = when (kind) {
+            AccountKind.BANK, AccountKind.CARD, AccountKind.CASH -> kind
+            else -> AccountKind.BANK
         }
         val openingMilli: Long = run {
             val s = openingBalanceText.trim()
@@ -99,14 +105,22 @@ class AccountEditViewModel @Inject constructor(
         }
         viewModelScope.launch {
             val newId = if (accountId <= 0L) {
-                accountRepository.addAccount(name = trimmed, openingBalanceMilliJod = openingMilli)
+                accountRepository.addAccount(
+                    name = trimmed,
+                    kind = resolvedKind,
+                    openingBalanceMilliJod = openingMilli,
+                )
             } else {
                 val current = accountRepository.getAccount(accountId) ?: run {
                     onResult(AccountSaveResult.InvalidName)
                     return@launch
                 }
                 accountRepository.updateAccount(
-                    current.copy(name = trimmed, openingBalanceMilliJod = openingMilli),
+                    current.copy(
+                        name = trimmed,
+                        kind = resolvedKind,
+                        openingBalanceMilliJod = openingMilli,
+                    ),
                 )
                 accountId
             }

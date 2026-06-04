@@ -15,6 +15,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +42,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anasexpenses.budget.R
+import com.anasexpenses.budget.data.local.entity.AccountKind
 import com.anasexpenses.budget.domain.money.formatJodFromMilli
 import com.anasexpenses.budget.ui.theme.LocalSpacing
 import kotlinx.coroutines.launch
@@ -57,6 +60,7 @@ fun AccountEditScreen(
     val scope = rememberCoroutineScope()
 
     var name by remember { mutableStateOf("") }
+    var kind by remember { mutableStateOf(AccountKind.BANK) }
     var openingBalanceText by remember { mutableStateOf("") }
     var nameError by remember { mutableStateOf(false) }
     var openingError by remember { mutableStateOf(false) }
@@ -68,6 +72,7 @@ fun AccountEditScreen(
     LaunchedEffect(ready?.entity?.id) {
         ready?.entity?.let { e ->
             name = e.name
+            kind = e.kind
             openingBalanceText = if (e.openingBalanceMilliJod > 0L) {
                 formatJodFromMilli(e.openingBalanceMilliJod)
             } else {
@@ -123,6 +128,31 @@ fun AccountEditScreen(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(s.md),
                 ) {
+                    Text(
+                        text = stringResource(R.string.account_kind_label),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(s.sm),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        AccountKindChip(
+                            label = stringResource(R.string.account_kind_bank),
+                            selected = kind == AccountKind.BANK,
+                            onClick = { kind = AccountKind.BANK },
+                        )
+                        AccountKindChip(
+                            label = stringResource(R.string.account_kind_card),
+                            selected = kind == AccountKind.CARD,
+                            onClick = { kind = AccountKind.CARD },
+                        )
+                        AccountKindChip(
+                            label = stringResource(R.string.account_kind_cash),
+                            selected = kind == AccountKind.CASH,
+                            onClick = { kind = AccountKind.CASH },
+                        )
+                    }
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it; nameError = false },
@@ -151,7 +181,7 @@ fun AccountEditScreen(
                     )
                     Button(
                         onClick = {
-                            viewModel.save(name, openingBalanceText) { result ->
+                            viewModel.save(name, kind, openingBalanceText) { result ->
                                 when (result) {
                                     is AccountSaveResult.Success -> {
                                         scope.launch { onSaved() }
@@ -166,10 +196,11 @@ fun AccountEditScreen(
                         Text(stringResource(android.R.string.ok))
                     }
 
-                    // Identifiers section appears only after the account has been saved (so we
-                    // have a stable id to attach them to).
+                    // Identifiers section appears only after the account has been saved AND only
+                    // for kinds that benefit from SMS auto-detect (BANK / CARD). Cash accounts
+                    // skip it entirely.
                     val saved = ui.entity
-                    if (saved != null) {
+                    if (saved != null && AccountKind.hasIdentifiers(saved.kind)) {
                         Text(
                             text = stringResource(R.string.account_identifiers_label),
                             style = MaterialTheme.typography.titleSmall,
@@ -260,5 +291,15 @@ fun AccountEditScreen(
             },
         )
     }
+}
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AccountKindChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label) },
+        colors = FilterChipDefaults.filterChipColors(),
+    )
 }

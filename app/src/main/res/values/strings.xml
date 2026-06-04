@@ -8,6 +8,10 @@
     <string name="categories_title">Categories</string>
     <string name="accounts_title">Accounts</string>
     <string name="account_default_cash_name">Cash</string>
+    <string name="account_kind_label">Type</string>
+    <string name="account_kind_bank">Bank</string>
+    <string name="account_kind_card">Card</string>
+    <string name="account_kind_cash">Cash</string>
     <string name="account_add_title">New account</string>
     <string name="account_edit_title">Edit account</string>
     <string name="account_name_label">Name</string>

@@ -5,6 +5,7 @@ import com.anasexpenses.budget.data.local.dao.AccountIdentifierDao
 import com.anasexpenses.budget.data.local.dao.TransactionDao
 import com.anasexpenses.budget.data.local.entity.AccountEntity
 import com.anasexpenses.budget.data.local.entity.AccountIdentifierEntity
+import com.anasexpenses.budget.data.local.entity.AccountKind
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -26,12 +27,17 @@ class AccountRepository @Inject constructor(
     /** First account by id; used as a fallback default when no preference is set. */
     suspend fun firstAccountId(): Long? = accountDao.firstId()
 
-    suspend fun addAccount(name: String, openingBalanceMilliJod: Long): Long {
+    suspend fun addAccount(
+        name: String,
+        kind: String = AccountKind.BANK,
+        openingBalanceMilliJod: Long = 0L,
+    ): Long {
         val trimmed = name.trim()
         require(trimmed.isNotEmpty()) { "Account name must not be empty" }
         return accountDao.insert(
             AccountEntity(
                 name = trimmed,
+                kind = kind,
                 openingBalanceMilliJod = openingBalanceMilliJod,
                 createdAtEpochMillis = System.currentTimeMillis(),
             ),

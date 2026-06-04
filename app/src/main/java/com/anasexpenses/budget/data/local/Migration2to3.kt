@@ -19,6 +19,7 @@ class Migration2to3 : Migration(2, 3) {
             CREATE TABLE accounts (
                 id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
                 name TEXT NOT NULL,
+                kind TEXT NOT NULL DEFAULT 'BANK',
                 opening_balance_milli_jod INTEGER NOT NULL DEFAULT 0,
                 created_at_epoch_millis INTEGER NOT NULL
             )
@@ -48,8 +49,8 @@ class Migration2to3 : Migration(2, 3) {
         // R.string.account_default_cash_name. Users can rename freely.
         val now = System.currentTimeMillis()
         db.execSQL(
-            "INSERT INTO accounts(name, opening_balance_milli_jod, created_at_epoch_millis) VALUES (?, 0, ?)",
-            arrayOf<Any>("Cash", now),
+            "INSERT INTO accounts(name, kind, opening_balance_milli_jod, created_at_epoch_millis) VALUES (?, ?, 0, ?)",
+            arrayOf<Any>("Cash", "CASH", now),
         )
     }
 }

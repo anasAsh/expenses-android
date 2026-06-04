@@ -9,6 +9,10 @@
     <string name="categories_title">الفئات</string>
     <string name="accounts_title">الحسابات</string>
     <string name="account_default_cash_name">نقد</string>
+    <string name="account_kind_label">النوع</string>
+    <string name="account_kind_bank">بنك</string>
+    <string name="account_kind_card">بطاقة</string>
+    <string name="account_kind_cash">نقد</string>
     <string name="account_add_title">حساب جديد</string>
     <string name="account_edit_title">تعديل الحساب</string>
     <string name="account_name_label">الاسم</string>

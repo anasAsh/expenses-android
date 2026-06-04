@@ -45,8 +45,8 @@ object DatabaseModule {
                 override fun onCreate(db: SupportSQLiteDatabase) {
                     val now = System.currentTimeMillis()
                     db.execSQL(
-                        "INSERT INTO accounts(name, opening_balance_milli_jod, created_at_epoch_millis) VALUES (?, 0, ?)",
-                        arrayOf<Any>("Cash", now),
+                        "INSERT INTO accounts(name, kind, opening_balance_milli_jod, created_at_epoch_millis) VALUES (?, ?, 0, ?)",
+                        arrayOf<Any>("Cash", "CASH", now),
                     )
                 }
             })
