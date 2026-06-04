@@ -80,7 +80,7 @@ class RegexBankSmsParserTest {
         val raw =
             """
             JO
-            تم قيد دفعة كليك بمبلغ 250.000 JOD من حساب 500*0189 الرصيد 3549.242 JOD
+            تم قيد دفعة كليك بمبلغ 250.000 JOD من حساب 500*9876 الرصيد 1500.000 JOD
             """.trimIndent()
 
         val day = LocalDate.of(2026, 4, 29).toEpochDay()
@@ -91,7 +91,7 @@ class RegexBankSmsParserTest {
         val success = outcome as ParseOutcome.Success
         assertEquals(0.82f, success.confidence, 0.001f)
         val f = success.fields
-        assertEquals("0189", f.cardLast4)
+        assertEquals("9876", f.cardLast4)
         assertEquals("كليك", f.merchantRaw)
         assertEquals(250_000L, f.amountMilliJod)
         assertEquals("JOD", f.currency)
@@ -117,14 +117,14 @@ class RegexBankSmsParserTest {
         val raw =
             """
             JO
-            تم قيد دفعة كليك بمبلغ 250.000 JOD من حساب 500*0189 الرصيد 3549.242 JOD
+            تم قيد دفعة كليك بمبلغ 250.000 JOD من حساب 500*9876 الرصيد 1500.000 JOD
             """.trimIndent()
 
         val outcome = RegexBankSmsParser.parseArabClickCredit(raw)
 
         assertTrue(outcome is ParseOutcome.Success)
         val f = (outcome as ParseOutcome.Success).fields
-        assertEquals("0189", f.cardLast4)
+        assertEquals("9876", f.cardLast4)
         assertEquals(250_000L, f.amountMilliJod)
     }
 

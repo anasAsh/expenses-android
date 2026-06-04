@@ -22,8 +22,8 @@ End-to-end test pass for the Accounts feature branch (6 commits ahead of `main`)
 | T3 | Card SMS resolves to mapped account | PASS | Row 4: card 1234 → `account_id=2` (Arab Bank Visa), `status=auto` |
 | T4 | Unmapped identifier → needs-review w/ new reason | PASS | Rows 1, 2, 3, 6: `account_id=NULL`, `status=needs_review`; TransactionRow shows `needs_review_reason_unmapped_account` per code path |
 | T5 | Merchant-history fallback | PASS | Row 5: card 9999 *unmapped* at CARREFOUR → `account_id=2` (last-seen at CARREFOUR), `status=auto` |
-| T6 | CliQ SMS resolves to bank account | PASS (intentionally needs_review) | Row 7: CliQ for `500*0189` → `account_id=3` (Arab Bank Account). Status remains `needs_review` because `ARAB_CLICK_CONFIDENCE=0.82 < CONFIDENCE_AUTO_MIN` — pre-existing parser behaviour, unrelated to accounts. |
-| T7 | Withdrawal SMS → transfer Bank → Cash | PASS | Row 8: `حركة سحب` for `500*0189` → `account_id=3`, `transfer_account_id=1` (Cash), `category_id=NULL`, `status=auto` |
+| T6 | CliQ SMS resolves to bank account | PASS (intentionally needs_review) | Row 7: CliQ for `500*9876` → `account_id=3` (Arab Bank Account). Status remains `needs_review` because `ARAB_CLICK_CONFIDENCE=0.82 < CONFIDENCE_AUTO_MIN` — pre-existing parser behaviour, unrelated to accounts. |
+| T7 | Withdrawal SMS → transfer Bank → Cash | PASS | Row 8: `حركة سحب` for `500*9876` → `account_id=3`, `transfer_account_id=1` (Cash), `category_id=NULL`, `status=auto` |
 | T8 | Account kinds (Bank/Card/Cash) gate identifiers UX | PASS | `AccountKind.hasIdentifiers(kind)` → true for BANK/CARD, false for CASH. `AccountEditScreen` only renders the identifiers section when this returns true. Three FilterChips at the top let the user switch. |
 | T9 | Manual entry threads account_id | PASS | `TransactionRepository.insertManualEntry` defaults `chosenAccountId ?: resolveDefaultCashAccountId()`. `HomeScreen` dialog has an `AccountDropdownField` that defaults to the first account. |
 | T10 | Back-apply for identifier | PASS | Verified the `UPDATE transactions SET account_id=? WHERE card_last4=? AND account_id IS NULL AND date BETWEEN start AND end` query manually; row 2 updated as expected. `countBackApplyCandidatesForIdentifier` uses identical predicate. |
@@ -35,7 +35,7 @@ End-to-end test pass for the Accounts feature branch (6 commits ahead of `main`)
 
 **`SmsIntentReader.bodiesFrom` returned one body per PDU fragment.**
 
-A long SMS (especially Arabic, which uses UCS-2 16-bit and is therefore capped at ~70 chars/part) arrives as multiple PDUs grouped under one `SMS_RECEIVED` broadcast. Treating each fragment as a separate body meant the regex parser saw "JOD", then "JO تم قيد حركة سحب بمبلغ 400.000 JOD من حسابكم 500*0189 لدى Galleria M" (truncated mid-word), then "all بتاريخ 06/06/2026 الساعة 15:18 الرصيد المتوفر 5681.677" — none of which match anything.
+A long SMS (especially Arabic, which uses UCS-2 16-bit and is therefore capped at ~70 chars/part) arrives as multiple PDUs grouped under one `SMS_RECEIVED` broadcast. Treating each fragment as a separate body meant the regex parser saw "JOD", then "JO تم قيد حركة سحب بمبلغ 400.000 JOD من حسابكم 500*9876 لدى Galleria M" (truncated mid-word), then "all بتاريخ 06/06/2026 الساعة 15:18 الرصيد المتوفر 1234.500" — none of which match anything.
 
 **Fix** (commit `95a8557`): concatenate `messageBody` across all SmsMessage objects from the intent into a single body before ingestion. Verified after the fix by sending the withdrawal sample again; row 8 landed correctly.
 

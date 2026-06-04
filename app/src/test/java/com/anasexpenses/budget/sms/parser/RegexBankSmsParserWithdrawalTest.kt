@@ -10,10 +10,10 @@ class RegexBankSmsParserWithdrawalTest {
 
     @Test
     fun arabicWithdrawalSms_parsesUserSample() {
-        // Verbatim from the user, including the leading "JO" line, the balance-of-account clause,
-        // and the trailing REF code we don't capture.
+        // Withdrawal-shape fixture: same structure as real bank SMS but with placeholder
+        // values (account suffix, balance, REF) — verifies parser, not real data.
         val raw =
-            "JO\nتم قيد حركة سحب بمبلغ 400.000 JOD من حسابكم 500*0189 لدى Galleria Mall بتاريخ 31/05/2026 الساعة 15:18 .الرصيد المتوفر 5681.677 .\n REF 002602316181"
+            "JO\nتم قيد حركة سحب بمبلغ 400.000 JOD من حسابكم 500*9876 لدى Galleria Mall بتاريخ 31/05/2026 الساعة 15:18 .الرصيد المتوفر 1234.500 .\n REF 0000000000"
 
         val outcome = RegexBankSmsParser.parseArabAccountWithdrawal(raw)
 
@@ -22,7 +22,7 @@ class RegexBankSmsParserWithdrawalTest {
         val f = success.fields
         assertEquals(400_000L, f.amountMilliJod)
         assertEquals("JOD", f.currency)
-        assertEquals("0189", f.cardLast4)
+        assertEquals("9876", f.cardLast4)
         assertEquals("Galleria Mall", f.merchantRaw)
         assertEquals(LocalDate.of(2026, 5, 31).toEpochDay(), f.dateEpochDay)
         assertEquals(15 * 3600 + 18 * 60, f.timeSecondOfDay)
@@ -31,7 +31,7 @@ class RegexBankSmsParserWithdrawalTest {
 
     @Test
     fun clickCreditSms_isNotMisreadAsWithdrawal() {
-        val raw = "JO تم قيد دفعة كليك بمبلغ 250.000 JOD من حساب 500*0189 الرصيد 3549.242 JOD"
+        val raw = "JO تم قيد دفعة كليك بمبلغ 250.000 JOD من حساب 500*9876 الرصيد 1500.000 JOD"
         val outcome = RegexBankSmsParser.parseArabAccountWithdrawal(raw)
         assertTrue("click SMS must not match withdrawal regex", outcome is ParseOutcome.NoMatch)
     }
