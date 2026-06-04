@@ -95,12 +95,6 @@ fun TransactionsScreen(
     val scope = rememberCoroutineScope()
     val manualParseFailedMessage = stringResource(R.string.manual_entry_parse_failed)
 
-    var assignOpen by remember { mutableStateOf(false) }
-    var assignTxnId by remember { mutableLongStateOf(-1L) }
-    var assignCatId by remember { mutableLongStateOf(-1L) }
-    var createRule by remember { mutableStateOf(true) }
-    var backApply by remember { mutableStateOf(false) }
-
     var search by remember { mutableStateOf("") }
     var chip by remember { mutableStateOf(if (initialFilter == "needs") "needs" else "all") }
     val s = LocalSpacing.current
@@ -260,11 +254,7 @@ fun TransactionsScreen(
                         items(txns, key = { it.id }) { t ->
                             TransactionRow(
                                 transaction = t,
-                                onClick = {
-                                    assignTxnId = t.id
-                                    assignCatId = t.categoryId ?: -1L
-                                    assignOpen = true
-                                },
+                                onClick = { onEditTransaction(t.id) },
                                 accountNamesById = accountNamesById,
                             )
                         }
@@ -342,60 +332,6 @@ fun TransactionsScreen(
         )
     }
 
-    if (assignOpen && assignTxnId > 0) {
-        AlertDialog(
-            onDismissRequest = { assignOpen = false },
-            title = { Text(stringResource(R.string.assign_category_title)) },
-            text = {
-                Column {
-                    FilledTonalButton(
-                        onClick = {
-                            onEditTransaction(assignTxnId)
-                            assignOpen = false
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Edit,
-                            contentDescription = stringResource(R.string.icon_edit),
-                            modifier = Modifier.padding(end = s.sm),
-                        )
-                        Text(stringResource(R.string.transaction_edit_from_list))
-                    }
-                    CategoryDropdownField(
-                        categories = categories,
-                        selectedCategoryId = assignCatId,
-                        onCategoryIdChange = { assignCatId = it },
-                        label = stringResource(R.string.assign_category_title),
-                        includeUnassigned = false,
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = createRule, onCheckedChange = { createRule = it })
-                        Text(stringResource(R.string.rule_create_future))
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = backApply, onCheckedChange = { backApply = it })
-                        Text(stringResource(R.string.rule_back_apply_month))
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        if (assignCatId > 0) {
-                            viewModel.assignCategory(assignTxnId, assignCatId, createRule, backApply)
-                            assignOpen = false
-                        }
-                    },
-                ) { Text(stringResource(android.R.string.ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { assignOpen = false }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            },
-        )
-    }
 }
 
 @Composable

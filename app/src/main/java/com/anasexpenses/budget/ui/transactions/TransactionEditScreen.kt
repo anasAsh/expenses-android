@@ -84,6 +84,9 @@ fun TransactionEditScreen(
     val canRemember = !initial.cardLast4.isNullOrEmpty()
     var rememberIdentifier by remember(initial.id) { mutableStateOf(canRemember && !identifierAlreadyMapped) }
     var backApplyToSiblings by remember(initial.id) { mutableStateOf(false) }
+    var rememberCategoryRule by remember(initial.id) { mutableStateOf(initial.categoryId == null) }
+    var backApplyCategoryToSiblings by remember(initial.id) { mutableStateOf(false) }
+    val categoryBackApplyCount by viewModel.categoryBackApplyCandidateCount.collectAsStateWithLifecycle()
     var fieldError by remember { mutableStateOf(false) }
     var deleteConfirmOpen by remember { mutableStateOf(false) }
     var discardOpen by remember { mutableStateOf(false) }
@@ -226,6 +229,37 @@ fun TransactionEditScreen(
                         onSelect = { categoryId = c.id },
                     )
                 }
+                // Rule + back-apply controls. Surface them only when the user actually picked a
+                // category (categoryId > 0); a noop pick (-1, unchanged) leaves the row alone.
+                val categoryChanged = categoryId > 0L && categoryId != (initial.categoryId ?: -1L)
+                if (categoryChanged) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = rememberCategoryRule,
+                            onCheckedChange = { rememberCategoryRule = it },
+                        )
+                        Text(
+                            stringResource(R.string.rule_create_future),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { rememberCategoryRule = !rememberCategoryRule },
+                        )
+                    }
+                    if (categoryBackApplyCount > 0) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = backApplyCategoryToSiblings,
+                                onCheckedChange = { backApplyCategoryToSiblings = it },
+                            )
+                            Text(
+                                stringResource(R.string.rule_back_apply_month),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { backApplyCategoryToSiblings = !backApplyCategoryToSiblings },
+                            )
+                        }
+                    }
+                }
             }
             if (fieldError) {
                 Text(
@@ -257,6 +291,8 @@ fun TransactionEditScreen(
                             transferAccountId = transferAccountId.takeIf { it > 0L },
                             rememberIdentifier = rememberIdentifier && canRemember,
                             backApplyAccountToSiblings = backApplyToSiblings && canRemember,
+                            rememberCategoryRule = rememberCategoryRule,
+                            backApplyCategoryToSiblings = backApplyCategoryToSiblings,
                         ) { ok ->
                             if (ok) closeSheet() else fieldError = true
                         }

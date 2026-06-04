@@ -127,6 +127,20 @@ interface TransactionDao {
     )
     suspend fun clearCategoryAssignments(categoryId: Long, now: Long): Int
 
+    /** Count of category_id IS NULL rows in the startDay..endDay range that share the given token. */
+    @Query(
+        """
+        SELECT COUNT(*) FROM transactions
+        WHERE normalized_merchant_token = :token AND category_id IS NULL
+          AND date_epoch_day >= :startDay AND date_epoch_day <= :endDay
+        """,
+    )
+    suspend fun countBackApplyCategoryCandidatesForToken(
+        token: String,
+        startDay: Long,
+        endDay: Long,
+    ): Int
+
     @Query(
         """
         UPDATE transactions SET category_id = :newId, updated_at_epoch_millis = :now

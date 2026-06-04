@@ -394,6 +394,18 @@ class TransactionRepository @Inject constructor(
         return touched
     }
 
+    /** Count of `category_id IS NULL` rows in [transactionId]'s cycle that share its merchant token. */
+    suspend fun countCategoryBackApplyCandidatesForTransaction(transactionId: Long): Int {
+        val t = transactionDao.getById(transactionId) ?: return 0
+        val cycle = cycleDao.getByEpochDay(t.dateEpochDay) ?: return 0
+        val raw = transactionDao.countBackApplyCategoryCandidatesForToken(
+            token = t.normalizedMerchantToken,
+            startDay = cycle.startEpochDay,
+            endDay = cycle.endEpochDay,
+        )
+        return (raw - 1).coerceAtLeast(0)
+    }
+
     /** Count of `account_id IS NULL` rows in [transactionId]'s cycle that share its [cardLast4]. */
     suspend fun countBackApplyCandidatesForTransaction(transactionId: Long): Int {
         val t = transactionDao.getById(transactionId) ?: return 0
