@@ -209,6 +209,23 @@ interface TransactionDao {
         endDay: Long,
     ): Long?
 
+    /**
+     * Most-recent non-dismissed account assigned to a transaction with the same merchant
+     * token. Used as a soft fallback when the SMS identifier isn't mapped yet — if the user
+     * has previously seen this merchant on a known account, attribute the new row there too.
+     */
+    @Query(
+        """
+        SELECT account_id FROM transactions
+        WHERE normalized_merchant_token = :token
+          AND account_id IS NOT NULL
+          AND status != 'dismissed'
+        ORDER BY date_epoch_day DESC, time_second_of_day DESC, id DESC
+        LIMIT 1
+        """,
+    )
+    suspend fun getLatestAccountIdForMerchantToken(token: String): Long?
+
     @Query(
         """
         UPDATE transactions SET account_id = NULL, updated_at_epoch_millis = :now

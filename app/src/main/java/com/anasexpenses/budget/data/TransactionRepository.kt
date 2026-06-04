@@ -138,9 +138,13 @@ class TransactionRepository @Inject constructor(
         val parsedCurrency = fields.currency.uppercase(Locale.ROOT)
         val amountMilliJod = CurrencyToJodConverter.toMilliJod(fields.amountMilliJod, parsedCurrency) ?: return
 
-        // Resolve the source account from the parsed identifier (card last4 or account-mask
-        // last4 — both stored undifferentiated in card_last4).
+        // Resolve the source account: first by the parsed identifier (card last4 or
+        // account-mask last4 — both stored undifferentiated in card_last4); if that misses,
+        // fall back to the most recent non-dismissed transaction with the same merchant token
+        // that already has an account. This catches replacement cards, alternate SMS shapes,
+        // and any case where the user has consistently bucketed a merchant.
         val accountId: Long? = accountIdentifierDao.getByIdentifier(fields.cardLast4)?.accountId
+            ?: transactionDao.getLatestAccountIdForMerchantToken(token)
 
         // Transfer routing: withdrawal SMS go from the source account to the user's cash account.
         val transferDestinationId: Long? = if (fields.isTransfer) resolveDefaultCashAccountId() else null
