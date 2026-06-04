@@ -10,6 +10,8 @@ import androidx.room.PrimaryKey
     indices = [
         Index(value = ["category_id", "date_epoch_day"]),
         Index(value = ["normalized_merchant_token", "date_epoch_day"]),
+        Index(value = ["account_id"]),
+        Index(value = ["transfer_account_id"]),
     ],
 )
 data class TransactionEntity(
@@ -32,6 +34,14 @@ data class TransactionEntity(
     @ColumnInfo(name = "card_last4") val cardLast4: String?,
     @ColumnInfo(name = "dedup_hash") val dedupHash: String?,
     @ColumnInfo(name = "bank_template_id") val bankTemplateId: Long?,
+    /** Source account (the one money came out of). Null for legacy rows and uncategorized SMS. */
+    @ColumnInfo(name = "account_id") val accountId: Long? = null,
+    /**
+     * Destination account when this row is a transfer between two of the user's own accounts
+     * (e.g. ATM withdrawal: source = bank, destination = cash). When non-null, [categoryId] must
+     * be null and the row is excluded from category rollups.
+     */
+    @ColumnInfo(name = "transfer_account_id") val transferAccountId: Long? = null,
     @ColumnInfo(name = "created_at_epoch_millis") val createdAtEpochMillis: Long,
     @ColumnInfo(name = "updated_at_epoch_millis") val updatedAtEpochMillis: Long,
 )

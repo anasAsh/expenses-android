@@ -139,4 +139,89 @@ interface TransactionDao {
         endEpochDay: Long,
         now: Long,
     ): Int
+
+    @Query(
+        """
+        UPDATE transactions SET account_id = :accountId, updated_at_epoch_millis = :now
+        WHERE card_last4 = :identifier AND account_id IS NULL
+          AND date_epoch_day >= :startDay AND date_epoch_day <= :endDay
+        """,
+    )
+    suspend fun backApplyAccountForIdentifier(
+        identifier: String,
+        accountId: Long,
+        startDay: Long,
+        endDay: Long,
+        now: Long,
+    ): Int
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM transactions
+        WHERE card_last4 = :identifier AND account_id IS NULL
+          AND date_epoch_day >= :startDay AND date_epoch_day <= :endDay
+        """,
+    )
+    suspend fun countBackApplyCandidatesForIdentifier(
+        identifier: String,
+        startDay: Long,
+        endDay: Long,
+    ): Int
+
+    /**
+     * Spend on this account in the cycle, treating refunds as negative. Transfers (where
+     * `transfer_account_id` is non-null) are intentionally included on the *source* side: a
+     * withdrawal moves money out of the bank account, so it counts against the bank's running
+     * balance. The destination's balance line picks them up via [sumIncomingTransfersToAccount].
+     */
+    @Query(
+        """
+        SELECT COALESCE(SUM(
+          CASE WHEN status = 'dismissed' THEN 0
+               WHEN is_refund = 1 THEN -amount_milli_jod
+               ELSE amount_milli_jod END
+        ), 0)
+        FROM transactions
+        WHERE account_id = :accountId
+          AND date_epoch_day >= :startDay AND date_epoch_day <= :endDay
+        """,
+    )
+    suspend fun sumSpendForAccountInRange(
+        accountId: Long,
+        startDay: Long,
+        endDay: Long,
+    ): Long?
+
+    /** Sum of transfer amounts arriving at this account in the range. Refunds and dismissed rows are skipped. */
+    @Query(
+        """
+        SELECT COALESCE(SUM(amount_milli_jod), 0)
+        FROM transactions
+        WHERE transfer_account_id = :accountId
+          AND status != 'dismissed'
+          AND is_refund = 0
+          AND date_epoch_day >= :startDay AND date_epoch_day <= :endDay
+        """,
+    )
+    suspend fun sumIncomingTransfersToAccount(
+        accountId: Long,
+        startDay: Long,
+        endDay: Long,
+    ): Long?
+
+    @Query(
+        """
+        UPDATE transactions SET account_id = NULL, updated_at_epoch_millis = :now
+        WHERE account_id = :accountId
+        """,
+    )
+    suspend fun clearAccountAssignments(accountId: Long, now: Long): Int
+
+    @Query(
+        """
+        UPDATE transactions SET transfer_account_id = NULL, updated_at_epoch_millis = :now
+        WHERE transfer_account_id = :accountId
+        """,
+    )
+    suspend fun clearTransferDestinations(accountId: Long, now: Long): Int
 }
