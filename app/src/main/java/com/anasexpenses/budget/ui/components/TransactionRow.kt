@@ -40,14 +40,17 @@ fun TransactionRow(
     transaction: TransactionEntity,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    accountNamesById: Map<Long, String> = emptyMap(),
 ) {
     val s = LocalSpacing.current
     val dateStr = remember(transaction.dateEpochDay) {
         LocalDate.ofEpochDay(transaction.dateEpochDay).format(DateTimeFormatter.ISO_LOCAL_DATE)
     }
+    val isTransfer = transaction.transferAccountId != null
     val needsCategory =
-        transaction.categoryId == null && transaction.status != TxStatus.DISMISSED
+        !isTransfer && transaction.categoryId == null && transaction.status != TxStatus.DISMISSED
     val needsReview = transaction.status == TxStatus.NEEDS_REVIEW
+    val identifierUnmapped = transaction.accountId == null && !transaction.cardLast4.isNullOrEmpty()
 
     val container = if (needsCategory) {
         MaterialTheme.colorScheme.tertiaryContainer
@@ -55,6 +58,12 @@ fun TransactionRow(
         MaterialTheme.colorScheme.surface
     }
     val initial = transaction.merchant.firstOrNull()?.uppercaseChar()?.toString().orEmpty()
+    val transferDestinationName = transaction.transferAccountId?.let { accountNamesById[it] }
+    val subtitle = if (isTransfer && transferDestinationName != null) {
+        stringResource(R.string.transfer_to_account, transferDestinationName) + " · " + dateStr
+    } else {
+        dateStr
+    }
 
     Card(
         modifier = modifier
@@ -91,7 +100,7 @@ fun TransactionRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    dateStr,
+                    subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -106,12 +115,14 @@ fun TransactionRow(
                         label = stringResource(R.string.needs_review_badge),
                         tone = StatusPillTone.Caution,
                     )
-                    val reasonRes =
-                        if (transaction.confidence >= PrdConstants.CONFIDENCE_AUTO_MIN) {
+                    val reasonRes = when {
+                        identifierUnmapped ->
+                            R.string.needs_review_reason_unmapped_account
+                        transaction.confidence >= PrdConstants.CONFIDENCE_AUTO_MIN ->
                             R.string.needs_review_reason_currency
-                        } else {
+                        else ->
                             R.string.needs_review_reason_low_confidence
-                        }
+                    }
                     Text(
                         stringResource(reasonRes),
                         style = MaterialTheme.typography.labelSmall,

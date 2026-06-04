@@ -3,9 +3,11 @@ package com.anasexpenses.budget.ui.transactions
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.anasexpenses.budget.data.AccountRepository
 import com.anasexpenses.budget.data.CategoryRepository
 import com.anasexpenses.budget.data.CycleRepository
 import com.anasexpenses.budget.data.TransactionRepository
+import com.anasexpenses.budget.data.local.entity.AccountEntity
 import com.anasexpenses.budget.data.local.entity.CategoryEntity
 import com.anasexpenses.budget.data.local.entity.TransactionEntity
 import com.anasexpenses.budget.data.local.entity.TxStatus
@@ -36,6 +38,7 @@ class TransactionEditViewModel @Inject constructor(
     private val transactionRepository: TransactionRepository,
     categoryRepository: CategoryRepository,
     private val cycleRepository: CycleRepository,
+    accountRepository: AccountRepository,
 ) : ViewModel() {
 
     val transactionId: Long = checkNotNull(savedStateHandle.get<Long>("id")) {
@@ -45,6 +48,24 @@ class TransactionEditViewModel @Inject constructor(
     val transaction: StateFlow<TransactionEntity?> = flow {
         emit(transactionRepository.getTransaction(transactionId))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val accounts: StateFlow<List<AccountEntity>> = accountRepository.observeAccounts()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val backApplyCandidateCount: StateFlow<Int> = transaction
+        .filterNotNull()
+        .flatMapLatest { _ ->
+            flow { emit(transactionRepository.countBackApplyCandidatesForTransaction(transactionId)) }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    /** How many other uncategorized rows of the same merchant token sit in this cycle. */
+    val categoryBackApplyCandidateCount: StateFlow<Int> = transaction
+        .filterNotNull()
+        .flatMapLatest { _ ->
+            flow { emit(transactionRepository.countCategoryBackApplyCandidatesForTransaction(transactionId)) }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     val categories: StateFlow<List<CategoryEntity>> = transaction
         .filterNotNull()
@@ -81,6 +102,12 @@ class TransactionEditViewModel @Inject constructor(
         isRefund: Boolean,
         dismissed: Boolean,
         categoryId: Long?,
+        accountId: Long?,
+        transferAccountId: Long?,
+        rememberIdentifier: Boolean,
+        backApplyAccountToSiblings: Boolean,
+        rememberCategoryRule: Boolean,
+        backApplyCategoryToSiblings: Boolean,
         onResult: (Boolean) -> Unit,
     ) {
         val entity = transaction.value
@@ -136,6 +163,8 @@ class TransactionEditViewModel @Inject constructor(
             epochMillisFrom(epochDay, secondOfDay, zone),
             token,
         )
+        // Transfers cannot also carry a category — drop it silently if the UI somehow sent both.
+        val finalCategoryId = if (transferAccountId != null) null else categoryId
         val updated = entity.copy(
             merchant = merchant,
             normalizedMerchant = normMerchant,
@@ -144,12 +173,32 @@ class TransactionEditViewModel @Inject constructor(
             dateEpochDay = epochDay,
             isRefund = isRefund,
             status = status,
-            categoryId = categoryId,
+            categoryId = finalCategoryId,
+            accountId = accountId,
+            transferAccountId = transferAccountId,
             timeSecondOfDay = secondOfDay,
             dedupHash = dedupHash,
         )
         viewModelScope.launch {
             transactionRepository.updateTransaction(updated)
+            if (accountId != null) {
+                transactionRepository.assignAccountAndOptionalIdentifierMapping(
+                    transactionId = transactionId,
+                    accountId = accountId,
+                    createIdentifierMapping = rememberIdentifier,
+                    backApplyUnassignedSameCycle = backApplyAccountToSiblings,
+                )
+            }
+            if (finalCategoryId != null && finalCategoryId > 0L &&
+                (rememberCategoryRule || backApplyCategoryToSiblings)
+            ) {
+                transactionRepository.assignCategoryAndOptionalRule(
+                    transactionId = transactionId,
+                    categoryId = finalCategoryId,
+                    createRule = rememberCategoryRule,
+                    backApplyUncategorizedSameCycle = backApplyCategoryToSiblings,
+                )
+            }
             onResult(true)
         }
     }

@@ -2,10 +2,12 @@ package com.anasexpenses.budget.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.anasexpenses.budget.data.AccountRepository
 import com.anasexpenses.budget.data.CategoryRepository
 import com.anasexpenses.budget.data.CopyResult
 import com.anasexpenses.budget.data.CycleRepository
 import com.anasexpenses.budget.data.TransactionRepository
+import com.anasexpenses.budget.data.local.entity.AccountEntity
 import com.anasexpenses.budget.data.local.entity.CategoryEntity
 import com.anasexpenses.budget.data.local.entity.CycleEntity
 import com.anasexpenses.budget.data.local.entity.TransactionEntity
@@ -50,7 +52,13 @@ class HomeViewModel @Inject constructor(
     private val cycleRepository: CycleRepository,
     private val transactionRepository: TransactionRepository,
     private val userPreferencesRepository: UserPreferencesRepository,
+    accountRepository: AccountRepository,
 ) : ViewModel() {
+
+    /** All accounts (global). Used to label transfer rows with the destination name. */
+    val accounts: StateFlow<List<AccountEntity>> =
+        accountRepository.observeAccounts()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     init {
         // On launch, anchor to the cycle that contains today (if any). A previously-persisted
@@ -296,6 +304,7 @@ class HomeViewModel @Inject constructor(
         merchant: String,
         amountJodText: String,
         categoryId: Long?,
+        accountId: Long? = null,
         onResult: (Boolean) -> Unit,
     ) {
         viewModelScope.launch {
@@ -306,7 +315,7 @@ class HomeViewModel @Inject constructor(
             }.getOrNull()
             val ok = !merchant.isBlank() && milli != null && milli > 0L &&
                 runCatching {
-                    transactionRepository.insertManualEntry(merchant.trim(), milli, categoryId, cycleId)
+                    transactionRepository.insertManualEntry(merchant.trim(), milli, categoryId, cycleId, accountId)
                 }.getOrDefault(false)
             onResult(ok)
         }

@@ -24,5 +24,16 @@ jobs:
       - name: Assemble debug
         run: ./gradlew :app:assembleDebug --no-daemon
 
-      - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest --no-daemon
+      - name: Unit tests + coverage report
+        run: ./gradlew :app:testDebugUnitTest :app:jacocoTestReport --no-daemon
+
+      - name: Coverage ratchet
+        run: ./scripts/coverage-ratchet.sh
+
+      - name: Upload coverage HTML
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-html
+          path: app/build/reports/jacoco/jacocoTestReport/html
+          if-no-files-found: warn

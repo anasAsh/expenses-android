@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
@@ -37,6 +38,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
+import com.anasexpenses.budget.ui.accounts.AccountEditScreen
+import com.anasexpenses.budget.ui.accounts.AccountsScreen
 import com.anasexpenses.budget.ui.categories.CategoriesScreen
 import com.anasexpenses.budget.ui.home.HomeScreen
 import com.anasexpenses.budget.ui.navigation.Route
@@ -114,6 +117,7 @@ private fun BudgetRootScaffold() {
 
     val homeLabel = stringResource(R.string.nav_home)
     val categoriesLabel = stringResource(R.string.nav_categories)
+    val accountsLabel = stringResource(R.string.nav_accounts)
     val settingsLabel = stringResource(R.string.nav_settings)
 
     fun navigateTopLevel(route: String) {
@@ -151,6 +155,17 @@ private fun BudgetRootScaffold() {
                                 r.startsWith("categoryEdit/")
                         } == true,
                         onClick = { navigateTopLevel(Route.Categories.route) },
+                    ),
+                    BudgetNavItem(
+                        icon = Icons.Default.AccountBalanceWallet,
+                        iconContentDescription = accountsLabel,
+                        label = accountsLabel,
+                        selected = currentDestination?.route?.let { r ->
+                            r == Route.Accounts.route ||
+                                r.startsWith("transactions/account/") ||
+                                r.startsWith("accountEdit/")
+                        } == true,
+                        onClick = { navigateTopLevel(Route.Accounts.route) },
                     ),
                     BudgetNavItem(
                         icon = Icons.Default.Settings,
@@ -196,6 +211,43 @@ private fun BudgetRootScaffold() {
                     onEditCategory = { categoryId ->
                         navController.navigate(Route.CategoryEdit.routeWithArgs(categoryId))
                     },
+                )
+            }
+            composable(Route.Accounts.route) {
+                AccountsScreen(
+                    onAccountClick = { accountId ->
+                        navController.navigate(Route.TransactionsForAccount.routeWithArgs(accountId))
+                    },
+                    onAddAccount = {
+                        navController.navigate(Route.AccountEdit.routeWithArgs(-1L))
+                    },
+                    onEditAccount = { accountId ->
+                        navController.navigate(Route.AccountEdit.routeWithArgs(accountId))
+                    },
+                )
+            }
+            composable(
+                route = Route.AccountEdit.route,
+                arguments = listOf(
+                    navArgument("accountId") { type = NavType.LongType },
+                ),
+            ) {
+                AccountEditScreen(
+                    onNavigateUp = { navController.popBackStack() },
+                    onSaved = { navController.popBackStack() },
+                )
+            }
+            composable(
+                route = Route.TransactionsForAccount.route,
+                arguments = listOf(
+                    navArgument("accountId") { type = NavType.LongType },
+                ),
+            ) {
+                TransactionsScreen(
+                    onEditTransaction = { id ->
+                        navController.navigate(Route.TransactionEdit.routeWithArgs(id))
+                    },
+                    onNavigateUp = { navController.navigateUp() },
                 )
             }
             composable(

@@ -75,6 +75,8 @@ fun HomeScreen(
     val projected by viewModel.projectedCycleEndSpend.collectAsStateWithLifecycle()
     val needsReview by viewModel.needsReviewCount.collectAsStateWithLifecycle()
     val previousCycleHasCategories by viewModel.previousCycleHasCategories.collectAsStateWithLifecycle()
+    val accounts by viewModel.accounts.collectAsStateWithLifecycle()
+    val accountNamesById = remember(accounts) { accounts.associate { it.id to it.name } }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -92,6 +94,7 @@ fun HomeScreen(
     var manualMerchant by remember { mutableStateOf("") }
     var manualAmount by remember { mutableStateOf("") }
     var manualCategoryId by remember { androidx.compose.runtime.mutableLongStateOf(-1L) }
+    var manualAccountId by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     var manualParseFailed by remember { mutableStateOf(false) }
 
     var cyclePickerOpen by remember { mutableStateOf(false) }
@@ -309,6 +312,7 @@ fun HomeScreen(
                         com.anasexpenses.budget.ui.components.TransactionRow(
                             transaction = t,
                             onClick = { onTransactionClick(t.id) },
+                            accountNamesById = accountNamesById,
                         )
                     }
                 }
@@ -506,21 +510,33 @@ fun HomeScreen(
                         includeUnassigned = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    if (accounts.isNotEmpty()) {
+                        com.anasexpenses.budget.ui.components.AccountDropdownField(
+                            accounts = accounts,
+                            selectedAccountId = if (manualAccountId > 0L) manualAccountId else accounts.first().id,
+                            onAccountIdChange = { manualAccountId = it },
+                            label = stringResource(R.string.transaction_edit_account_label),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
+                        val pickedAccountId = if (manualAccountId > 0L) manualAccountId else accounts.firstOrNull()?.id
                         viewModel.insertManualEntry(
                             merchant = manualMerchant,
                             amountJodText = manualAmount,
                             categoryId = manualCategoryId.takeIf { it > 0L },
+                            accountId = pickedAccountId,
                         ) { ok ->
                             if (ok) {
                                 manualOpen = false
                                 manualMerchant = ""
                                 manualAmount = ""
                                 manualCategoryId = -1L
+                                manualAccountId = 0L
                                 manualParseFailed = false
                             } else {
                                 manualParseFailed = true

@@ -38,6 +38,7 @@ interface TransactionDao {
         """
         SELECT COUNT(*) FROM transactions
         WHERE status != 'dismissed'
+          AND transfer_account_id IS NULL
           AND (status = 'needs_review' OR category_id IS NULL)
         """,
     )
@@ -47,6 +48,7 @@ interface TransactionDao {
         """
         SELECT COUNT(*) FROM transactions
         WHERE status != 'dismissed'
+          AND transfer_account_id IS NULL
           AND (status = 'needs_review' OR category_id IS NULL)
           AND date_epoch_day >= :startEpochDay AND date_epoch_day <= :endEpochDay
         """,
@@ -125,6 +127,20 @@ interface TransactionDao {
     )
     suspend fun clearCategoryAssignments(categoryId: Long, now: Long): Int
 
+    /** Count of category_id IS NULL rows in the startDay..endDay range that share the given token. */
+    @Query(
+        """
+        SELECT COUNT(*) FROM transactions
+        WHERE normalized_merchant_token = :token AND category_id IS NULL
+          AND date_epoch_day >= :startDay AND date_epoch_day <= :endDay
+        """,
+    )
+    suspend fun countBackApplyCategoryCandidatesForToken(
+        token: String,
+        startDay: Long,
+        endDay: Long,
+    ): Int
+
     @Query(
         """
         UPDATE transactions SET category_id = :newId, updated_at_epoch_millis = :now
@@ -139,4 +155,123 @@ interface TransactionDao {
         endEpochDay: Long,
         now: Long,
     ): Int
+
+    @Query(
+        """
+        UPDATE transactions SET account_id = :accountId, updated_at_epoch_millis = :now
+        WHERE card_last4 = :identifier AND account_id IS NULL
+          AND date_epoch_day >= :startDay AND date_epoch_day <= :endDay
+        """,
+    )
+    suspend fun backApplyAccountForIdentifier(
+        identifier: String,
+        accountId: Long,
+        startDay: Long,
+        endDay: Long,
+        now: Long,
+    ): Int
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM transactions
+        WHERE card_last4 = :identifier AND account_id IS NULL
+          AND date_epoch_day >= :startDay AND date_epoch_day <= :endDay
+        """,
+    )
+    suspend fun countBackApplyCandidatesForIdentifier(
+        identifier: String,
+        startDay: Long,
+        endDay: Long,
+    ): Int
+
+    /**
+     * Spend on this account in the cycle, treating refunds as negative. Transfers (where
+     * `transfer_account_id` is non-null) are intentionally included on the *source* side: a
+     * withdrawal moves money out of the bank account, so it counts against the bank's running
+     * balance. The destination's balance line picks them up via [sumIncomingTransfersToAccount].
+     */
+    @Query(
+        """
+        SELECT COALESCE(SUM(
+          CASE WHEN status = 'dismissed' THEN 0
+               WHEN is_refund = 1 THEN -amount_milli_jod
+               ELSE amount_milli_jod END
+        ), 0)
+        FROM transactions
+        WHERE account_id = :accountId
+          AND date_epoch_day >= :startDay AND date_epoch_day <= :endDay
+        """,
+    )
+    suspend fun sumSpendForAccountInRange(
+        accountId: Long,
+        startDay: Long,
+        endDay: Long,
+    ): Long?
+
+    /** Sum of transfer amounts arriving at this account in the range. Refunds and dismissed rows are skipped. */
+    @Query(
+        """
+        SELECT COALESCE(SUM(amount_milli_jod), 0)
+        FROM transactions
+        WHERE transfer_account_id = :accountId
+          AND status != 'dismissed'
+          AND is_refund = 0
+          AND date_epoch_day >= :startDay AND date_epoch_day <= :endDay
+        """,
+    )
+    suspend fun sumIncomingTransfersToAccount(
+        accountId: Long,
+        startDay: Long,
+        endDay: Long,
+    ): Long?
+
+    /**
+     * 4-digit identifiers that have appeared in ingested SMS but aren't yet mapped to any
+     * account. Ordered by frequency (most-seen first) so the edit screen can surface the most
+     * relevant suggestions. Empty list when nothing's been ingested.
+     */
+    @Query(
+        """
+        SELECT card_last4 FROM transactions
+        WHERE card_last4 IS NOT NULL AND card_last4 != ''
+          AND card_last4 NOT IN (SELECT identifier FROM account_identifiers)
+        GROUP BY card_last4
+        ORDER BY COUNT(*) DESC, MAX(date_epoch_day) DESC
+        LIMIT 10
+        """,
+    )
+    fun observeUnmappedSmsIdentifiers(): Flow<List<String>>
+
+    /**
+     * Most-recent non-dismissed account assigned to a transaction with the same merchant
+     * token. Used as a soft fallback when the SMS identifier isn't mapped yet — if the user
+     * has previously seen this merchant on a known account, attribute the new row there too.
+     */
+    @Query(
+        """
+        SELECT account_id FROM transactions
+        WHERE normalized_merchant_token = :token
+          AND account_id IS NOT NULL
+          AND status != 'dismissed'
+        ORDER BY date_epoch_day DESC, time_second_of_day DESC, id DESC
+        LIMIT 1
+        """,
+    )
+    suspend fun getLatestAccountIdForMerchantToken(token: String): Long?
+
+    @Query(
+        """
+        UPDATE transactions SET account_id = NULL, updated_at_epoch_millis = :now
+        WHERE account_id = :accountId
+        """,
+    )
+    suspend fun clearAccountAssignments(accountId: Long, now: Long): Int
+
+    @Query(
+        """
+        UPDATE transactions SET transfer_account_id = NULL, updated_at_epoch_millis = :now
+        WHERE transfer_account_id = :accountId
+        """,
+    )
+    suspend fun clearTransferDestinations(accountId: Long, now: Long): Int
 }
