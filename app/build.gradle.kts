@@ -49,6 +49,13 @@ android {
             all {
                 it.jvmArgs("-XX:+EnableDynamicAgentLoading")
                 it.useJUnit()
+                // Robolectric loads classes in its own sandbox where bytecode lacks the
+                // source-location info JaCoCo normally requires. Without this flag, none
+                // of the Repository / DAO / Migration tests register as coverage.
+                it.extensions.configure(org.gradle.testing.jacoco.plugins.JacocoTaskExtension::class.java) {
+                    isIncludeNoLocationClasses = true
+                    excludes = listOf("jdk.internal.*")
+                }
             }
         }
     }
@@ -104,9 +111,7 @@ dependencies {
     testImplementation(libs.androidx.test.core.ktx)
     testImplementation(libs.androidx.junit.ktx)
     testImplementation(libs.androidx.work.testing)
-    testImplementation(libs.hilt.android.testing)
     testImplementation(libs.mockk)
-    kspTest(libs.hilt.compiler)
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
