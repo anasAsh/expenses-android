@@ -140,4 +140,110 @@ class RegexBankSmsParserTest {
         assertEquals("5566", f.cardLast4)
         assertEquals(50_000L, f.amountMilliJod)
     }
+
+    // ---------- Added edge-case tests ----------
+
+    @Test
+    fun parse_englishCardSms_withGmtTimezoneSuffix_extractsDateAndTimeCorrectly() {
+        val raw =
+            "A Trx using Card XXXX0001 from Talabat for JOD 3.500 on 10-Jun-2026 at 18:45 GMT+3. Available balance is JOD 100.000."
+
+        val outcome = RegexBankSmsParser.parse(BudgetSeed.ARAB_BANK_TRX_EN_REGEX, raw)
+
+        assertTrue(outcome is ParseOutcome.Success)
+        val f = (outcome as ParseOutcome.Success).fields
+        assertEquals("0001", f.cardLast4)
+        assertEquals("Talabat", f.merchantRaw)
+        assertEquals(3_500L, f.amountMilliJod)
+        assertEquals(LocalDate.of(2026, 6, 10).toEpochDay(), f.dateEpochDay)
+        assertEquals(18 * 3600 + 45 * 60, f.timeSecondOfDay)
+    }
+
+    @Test
+    fun parse_englishCardSms_withoutTrailingBalanceClause_stillParses() {
+        // No "Available balance is..." trailer. The regex pattern only requires the
+        // leading "Trx ... on DATE at TIME" portion, so the trailing clause is optional.
+        val raw =
+            "A Trx using Card XXXX0002 from Carrefour for JOD 7.250 on 11-Jun-2026 at 09:00"
+
+        val outcome = RegexBankSmsParser.parse(BudgetSeed.ARAB_BANK_TRX_EN_REGEX, raw)
+
+        assertTrue(outcome is ParseOutcome.Success)
+        val f = (outcome as ParseOutcome.Success).fields
+        assertEquals("0002", f.cardLast4)
+        assertEquals("Carrefour", f.merchantRaw)
+        assertEquals(7_250L, f.amountMilliJod)
+        assertEquals("JOD", f.currency)
+    }
+
+    @Test
+    fun parse_englishCardSms_lowercaseTrxAndCard_caseInsensitiveMatch() {
+        // The seeded regex uses (?i) so `trx`/`card` lowercase variants still match.
+        val raw =
+            "A trx using card XXXX0003 from amazon for JOD 12.000 on 12-Jun-2026 at 11:30 GMT+3."
+
+        val outcome = RegexBankSmsParser.parse(BudgetSeed.ARAB_BANK_TRX_EN_REGEX, raw)
+
+        assertTrue(outcome is ParseOutcome.Success)
+        val f = (outcome as ParseOutcome.Success).fields
+        assertEquals("0003", f.cardLast4)
+        assertEquals("amazon", f.merchantRaw)
+        assertEquals(12_000L, f.amountMilliJod)
+    }
+
+    @Test
+    fun parseArabClickCredit_loosePunctuationBetweenChunks_thirdPatternMatches() {
+        // Third pattern: matches when extra clauses sit between كليك, بمبلغ, and *NNNN.
+        val raw =
+            "إشعار كليك — العميل العزيز،\nبمبلغ 12.345 JOD تمت المعاملة\nمن حساب 123*7788 شكراً."
+
+        val outcome = RegexBankSmsParser.parseArabClickCredit(raw)
+
+        assertTrue(outcome is ParseOutcome.Success)
+        val f = (outcome as ParseOutcome.Success).fields
+        assertEquals("7788", f.cardLast4)
+        assertEquals(12_345L, f.amountMilliJod)
+        assertEquals("JOD", f.currency)
+    }
+
+    @Test
+    fun parseArabClickCredit_noFallbacksProvided_usesNowClockFieldsWithinSaneRange() {
+        // When the SMS has no inline timestamp and the caller passes no fallbacks,
+        // the parser uses LocalDate.now / LocalTime.now. Assert the resulting fields
+        // are within today's bounds so we exercise the default branch.
+        val raw =
+            "تم قيد دفعة كليك بمبلغ 9.000 JOD من حساب 500*1212"
+
+        val before = LocalDate.now().toEpochDay()
+        val outcome = RegexBankSmsParser.parseArabClickCredit(raw)
+        val after = LocalDate.now().toEpochDay()
+
+        assertTrue(outcome is ParseOutcome.Success)
+        val f = (outcome as ParseOutcome.Success).fields
+        assertEquals("1212", f.cardLast4)
+        assertEquals(9_000L, f.amountMilliJod)
+        assertTrue("date $before..$after, got ${f.dateEpochDay}", f.dateEpochDay in before..after)
+        assertTrue("seconds in day range", f.timeSecondOfDay in 0..(24 * 3600))
+    }
+
+    @Test
+    fun parseArabClickCredit_garbageBody_returnsNoMatch() {
+        val outcome = RegexBankSmsParser.parseArabClickCredit("hello world, this is not a bank SMS")
+
+        assertTrue(outcome is ParseOutcome.NoMatch)
+    }
+
+    @Test
+    fun parseArabAccountWithdrawal_garbageBody_returnsNoMatch() {
+        val outcome = RegexBankSmsParser.parseArabAccountWithdrawal("nothing to see here")
+
+        assertTrue(outcome is ParseOutcome.NoMatch)
+    }
+
+    @Test
+    fun parse_englishRegex_garbageBody_returnsNoMatch() {
+        val outcome = RegexBankSmsParser.parse(BudgetSeed.ARAB_BANK_TRX_EN_REGEX, "hello world")
+
+        assertTrue(outcome is ParseOutcome.NoMatch)
+    }
 }
