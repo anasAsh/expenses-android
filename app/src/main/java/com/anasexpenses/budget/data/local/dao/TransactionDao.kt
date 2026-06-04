@@ -38,6 +38,7 @@ interface TransactionDao {
         """
         SELECT COUNT(*) FROM transactions
         WHERE status != 'dismissed'
+          AND transfer_account_id IS NULL
           AND (status = 'needs_review' OR category_id IS NULL)
         """,
     )
@@ -47,6 +48,7 @@ interface TransactionDao {
         """
         SELECT COUNT(*) FROM transactions
         WHERE status != 'dismissed'
+          AND transfer_account_id IS NULL
           AND (status = 'needs_review' OR category_id IS NULL)
           AND date_epoch_day >= :startEpochDay AND date_epoch_day <= :endEpochDay
         """,

@@ -108,6 +108,7 @@ fun TransactionsScreen(
     val needsReviewCount = remember(transactions) {
         transactions.count {
             it.status != TxStatus.DISMISSED &&
+                it.transferAccountId == null &&
                 (it.status == TxStatus.NEEDS_REVIEW || it.categoryId == null)
         }
     }
@@ -118,6 +119,7 @@ fun TransactionsScreen(
                 .filter { t ->
                     when (chip) {
                         "needs" -> t.status != TxStatus.DISMISSED &&
+                            t.transferAccountId == null &&
                             (t.status == TxStatus.NEEDS_REVIEW || t.categoryId == null)
                         else -> true
                     }
