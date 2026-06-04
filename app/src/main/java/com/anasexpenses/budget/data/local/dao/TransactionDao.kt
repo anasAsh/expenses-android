@@ -212,6 +212,23 @@ interface TransactionDao {
     ): Long?
 
     /**
+     * 4-digit identifiers that have appeared in ingested SMS but aren't yet mapped to any
+     * account. Ordered by frequency (most-seen first) so the edit screen can surface the most
+     * relevant suggestions. Empty list when nothing's been ingested.
+     */
+    @Query(
+        """
+        SELECT card_last4 FROM transactions
+        WHERE card_last4 IS NOT NULL AND card_last4 != ''
+          AND card_last4 NOT IN (SELECT identifier FROM account_identifiers)
+        GROUP BY card_last4
+        ORDER BY COUNT(*) DESC, MAX(date_epoch_day) DESC
+        LIMIT 10
+        """,
+    )
+    fun observeUnmappedSmsIdentifiers(): Flow<List<String>>
+
+    /**
      * Most-recent non-dismissed account assigned to a transaction with the same merchant
      * token. Used as a soft fallback when the SMS identifier isn't mapped yet — if the user
      * has previously seen this merchant on a known account, attribute the new row there too.

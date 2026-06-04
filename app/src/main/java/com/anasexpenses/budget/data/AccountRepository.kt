@@ -21,6 +21,10 @@ class AccountRepository @Inject constructor(
     fun observeIdentifiersForAccount(accountId: Long): Flow<List<AccountIdentifierEntity>> =
         accountIdentifierDao.observeByAccount(accountId)
 
+    /** 4-digit identifiers seen in SMS but not yet mapped to any account, frequency-ordered. */
+    fun observeUnmappedSmsIdentifiers(): Flow<List<String>> =
+        transactionDao.observeUnmappedSmsIdentifiers()
+
     suspend fun getAccount(id: Long): AccountEntity? = accountDao.getById(id)
     suspend fun getAllAccounts(): List<AccountEntity> = accountDao.getAll()
 

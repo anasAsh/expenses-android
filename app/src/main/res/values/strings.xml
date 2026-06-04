@@ -22,6 +22,7 @@
     <string name="account_identifiers_label">Card / account identifiers</string>
     <string name="account_identifiers_help">Last 4 digits of a card or bank-account number. New SMS with this suffix will auto-link to this account.</string>
     <string name="account_add_identifier">Add identifier</string>
+    <string name="account_identifier_suggestions_label">From your SMS history — tap to fill:</string>
     <string name="account_identifier_input_label">4-digit suffix</string>
     <string name="account_identifier_invalid">Enter exactly 4 digits.</string>
     <string name="account_identifier_in_use">This suffix is already linked to another account.</string>

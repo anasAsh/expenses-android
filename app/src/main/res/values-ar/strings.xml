@@ -23,6 +23,7 @@
     <string name="account_identifiers_label">معرّفات البطاقة/الحساب</string>
     <string name="account_identifiers_help">آخر 4 أرقام لبطاقة أو لرقم الحساب. الرسائل الجديدة التي تحمل هذه الأرقام ستُربط بهذا الحساب تلقائيًا.</string>
     <string name="account_add_identifier">إضافة معرّف</string>
+    <string name="account_identifier_suggestions_label">من سجل رسائلك — انقر للتعبئة:</string>
     <string name="account_identifier_input_label">آخر 4 أرقام</string>
     <string name="account_identifier_invalid">أدخل 4 أرقام بالضبط.</string>
     <string name="account_identifier_in_use">هذا المعرّف مرتبط بحساب آخر.</string>

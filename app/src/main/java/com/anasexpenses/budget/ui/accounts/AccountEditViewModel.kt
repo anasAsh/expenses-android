@@ -53,6 +53,10 @@ class AccountEditViewModel @Inject constructor(
     /** When < 0 (or 0) the screen is in create mode. */
     val accountId: Long = savedStateHandle.get<Long>("accountId") ?: -1L
 
+    /** Identifiers seen in SMS but not yet bound to any account; for the suggestions row. */
+    val unmappedSuggestions: StateFlow<List<String>> = accountRepository.observeUnmappedSmsIdentifiers()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val uiState: StateFlow<AccountEditUiState> =
         flow {
             emit(AccountEditUiState.Loading)
@@ -82,6 +86,7 @@ class AccountEditViewModel @Inject constructor(
         name: String,
         kind: String,
         openingBalanceText: String,
+        pendingIdentifiers: List<String> = emptyList(),
         onResult: (AccountSaveResult) -> Unit,
     ) {
         val trimmed = name.trim()
@@ -124,7 +129,35 @@ class AccountEditViewModel @Inject constructor(
                 )
                 accountId
             }
+            // Persist any identifiers the user queued up during create. Only applies when the
+            // resolved kind allows identifiers; CASH accounts ignore the buffer.
+            if (AccountKind.hasIdentifiers(resolvedKind)) {
+                pendingIdentifiers.forEach { ident ->
+                    runCatching { accountRepository.mapIdentifier(ident, newId) }
+                }
+            }
             onResult(AccountSaveResult.Success(newId))
+        }
+    }
+
+    /**
+     * Validates a candidate identifier without persisting it. Used by the create-mode screen
+     * to buffer identifiers locally before the account has an id. Returns AlreadyInUse if the
+     * identifier is bound to a different account.
+     */
+    fun validatePendingIdentifier(text: String, onResult: (IdentifierAddResult) -> Unit) {
+        val cleaned = text.trim()
+        if (cleaned.length != 4 || !cleaned.all { it.isDigit() }) {
+            onResult(IdentifierAddResult.InvalidFormat)
+            return
+        }
+        viewModelScope.launch {
+            val existing = accountRepository.resolveAccountForIdentifier(cleaned)
+            if (existing != null && existing != accountId) {
+                onResult(IdentifierAddResult.AlreadyInUse)
+                return@launch
+            }
+            onResult(IdentifierAddResult.Success)
         }
     }
 

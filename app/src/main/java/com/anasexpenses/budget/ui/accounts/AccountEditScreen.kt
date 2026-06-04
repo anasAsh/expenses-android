@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -47,7 +48,7 @@ import com.anasexpenses.budget.domain.money.formatJodFromMilli
 import com.anasexpenses.budget.ui.theme.LocalSpacing
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun AccountEditScreen(
     onNavigateUp: () -> Unit = {},
@@ -55,6 +56,7 @@ fun AccountEditScreen(
     viewModel: AccountEditViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val unmappedSuggestions by viewModel.unmappedSuggestions.collectAsStateWithLifecycle()
     val s = LocalSpacing.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -67,6 +69,8 @@ fun AccountEditScreen(
     var identifierText by remember { mutableStateOf("") }
     var identifierError by remember { mutableStateOf<Int?>(null) }
     var deleteConfirmOpen by remember { mutableStateOf(false) }
+    /** Identifiers queued in create mode, flushed on save. Unused once the account exists. */
+    val pendingIdentifiers = remember { androidx.compose.runtime.mutableStateListOf<String>() }
 
     val ready = state as? AccountEditUiState.Ready
     LaunchedEffect(ready?.entity?.id) {
@@ -179,28 +183,12 @@ fun AccountEditScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                     )
-                    Button(
-                        onClick = {
-                            viewModel.save(name, kind, openingBalanceText) { result ->
-                                when (result) {
-                                    is AccountSaveResult.Success -> {
-                                        scope.launch { onSaved() }
-                                    }
-                                    AccountSaveResult.InvalidName -> nameError = true
-                                    AccountSaveResult.InvalidOpeningBalance -> openingError = true
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(stringResource(android.R.string.ok))
-                    }
-
-                    // Identifiers section appears only after the account has been saved AND only
-                    // for kinds that benefit from SMS auto-detect (BANK / CARD). Cash accounts
-                    // skip it entirely.
+                    // Identifiers section. In create mode (entity == null) we buffer identifiers
+                    // locally and flush them on save; in edit mode we hit the DAO directly. Cash
+                    // accounts skip the section entirely (no last4 to track).
                     val saved = ui.entity
-                    if (saved != null && AccountKind.hasIdentifiers(saved.kind)) {
+                    val showIdentifiers = AccountKind.hasIdentifiers(kind)
+                    if (showIdentifiers) {
                         Text(
                             text = stringResource(R.string.account_identifiers_label),
                             style = MaterialTheme.typography.titleSmall,
@@ -210,26 +198,61 @@ fun AccountEditScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        ui.identifiers.forEach { id ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
+                        // Render: persisted identifiers (edit mode) OR pending buffer (create mode).
+                        if (saved != null) {
+                            ui.identifiers.forEach { id ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(text = "*${id.identifier}", modifier = Modifier.weight(1f))
+                                    TextButton(onClick = { viewModel.deleteIdentifier(id.id) }) {
+                                        Text(stringResource(R.string.account_delete_confirm))
+                                    }
+                                }
+                            }
+                            if (ui.identifiers.isEmpty()) {
                                 Text(
-                                    text = "*${id.identifier}",
-                                    modifier = Modifier.weight(1f),
+                                    stringResource(R.string.account_no_identifiers),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                TextButton(onClick = { viewModel.deleteIdentifier(id.id) }) {
-                                    Text(stringResource(R.string.account_delete_confirm))
+                            }
+                        } else {
+                            pendingIdentifiers.forEach { p ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(text = "*$p", modifier = Modifier.weight(1f))
+                                    TextButton(onClick = { pendingIdentifiers.remove(p) }) {
+                                        Text(stringResource(R.string.account_delete_confirm))
+                                    }
                                 }
                             }
                         }
-                        if (ui.identifiers.isEmpty()) {
+                        if (unmappedSuggestions.isNotEmpty()) {
                             Text(
-                                stringResource(R.string.account_no_identifiers),
-                                style = MaterialTheme.typography.bodySmall,
+                                text = stringResource(R.string.account_identifier_suggestions_label),
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            androidx.compose.foundation.layout.FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(s.sm),
+                                verticalArrangement = Arrangement.spacedBy(s.xs),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                val alreadyPending = pendingIdentifiers.toSet()
+                                unmappedSuggestions.filter { it !in alreadyPending }.forEach { suggestion ->
+                                    AssistChip(
+                                        onClick = {
+                                            identifierText = suggestion
+                                            identifierError = null
+                                        },
+                                        label = { Text("*$suggestion") },
+                                    )
+                                }
+                            }
                         }
                         OutlinedTextField(
                             value = identifierText,
@@ -243,23 +266,56 @@ fun AccountEditScreen(
                         )
                         OutlinedButton(
                             onClick = {
-                                viewModel.addIdentifier(saved.id, identifierText) { result ->
-                                    when (result) {
-                                        IdentifierAddResult.Success -> {
-                                            identifierText = ""
-                                            identifierError = null
-                                        }
-                                        IdentifierAddResult.InvalidFormat ->
-                                            identifierError = R.string.account_identifier_invalid
-                                        IdentifierAddResult.AlreadyInUse -> {
-                                            identifierError = R.string.account_identifier_in_use
-                                            scope.launch { snackbarHostState.showSnackbar(inUseIdentifierMsg) }
-                                        }
+                                if (saved != null) {
+                                    viewModel.addIdentifier(saved.id, identifierText) { result ->
+                                        handleAddResult(
+                                            result,
+                                            inUseMsg = inUseIdentifierMsg,
+                                            onSuccess = { identifierText = ""; identifierError = null },
+                                            setError = { identifierError = it },
+                                            snackbar = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
+                                        )
+                                    }
+                                } else {
+                                    val candidate = identifierText
+                                    if (candidate in pendingIdentifiers) {
+                                        identifierError = R.string.account_identifier_in_use
+                                        return@OutlinedButton
+                                    }
+                                    viewModel.validatePendingIdentifier(candidate) { result ->
+                                        handleAddResult(
+                                            result,
+                                            inUseMsg = inUseIdentifierMsg,
+                                            onSuccess = {
+                                                pendingIdentifiers.add(candidate)
+                                                identifierText = ""
+                                                identifierError = null
+                                            },
+                                            setError = { identifierError = it },
+                                            snackbar = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
+                                        )
                                     }
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
                         ) { Text(stringResource(R.string.account_add_identifier)) }
+                    }
+
+                    Button(
+                        onClick = {
+                            viewModel.save(name, kind, openingBalanceText, pendingIdentifiers.toList()) { result ->
+                                when (result) {
+                                    is AccountSaveResult.Success -> {
+                                        scope.launch { onSaved() }
+                                    }
+                                    AccountSaveResult.InvalidName -> nameError = true
+                                    AccountSaveResult.InvalidOpeningBalance -> openingError = true
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(android.R.string.ok))
                     }
                 }
             }
@@ -290,6 +346,23 @@ fun AccountEditScreen(
                 }
             },
         )
+    }
+}
+
+private fun handleAddResult(
+    result: IdentifierAddResult,
+    inUseMsg: String,
+    onSuccess: () -> Unit,
+    setError: (Int) -> Unit,
+    snackbar: (String) -> Unit,
+) {
+    when (result) {
+        IdentifierAddResult.Success -> onSuccess()
+        IdentifierAddResult.InvalidFormat -> setError(R.string.account_identifier_invalid)
+        IdentifierAddResult.AlreadyInUse -> {
+            setError(R.string.account_identifier_in_use)
+            snackbar(inUseMsg)
+        }
     }
 }
 
