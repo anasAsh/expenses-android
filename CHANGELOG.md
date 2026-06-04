@@ -4,6 +4,32 @@ All notable changes to the app are tracked here. Format loosely follows [Keep a 
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-06-04
+
+### Added
+- **Accounts feature.** A new fourth tab in the bottom nav (Home / Categories / Accounts / Settings) lets you create accounts with a kind chip (**Bank**, **Card**, **Cash**), an optional opening balance, and any number of 4-digit identifiers (card last4 or bank-account suffix). SMS auto-resolves to the account whose identifier matches.
+- **Merchant-history fallback for unmapped identifiers.** When an SMS arrives with a card last4 we haven't seen before, but the merchant has previously been bucketed to an account, the new row auto-resolves to that same account instead of landing in needs-review.
+- **Identifier suggestions on the edit screen.** Below the "Add identifier" input we surface 4-digit suffixes seen in your SMS history but not yet linked to any account, frequency-ordered, as tap-to-fill chips. Identifiers can also be added during account creation (queued and persisted on save).
+- **Transfer routing for ATM withdrawals.** The Arabic "حركة سحب" withdrawal SMS now parses as a single row with two account legs (`account_id` = bank, `transfer_account_id` = Cash). Category rollups exclude transfers; both accounts' balance lines reflect the move.
+- **Per-account transactions filter.** Tapping an account opens a transactions list filtered to that account across the visible cycle.
+- **Unified transaction edit screen.** Tapping any transaction row anywhere in the app opens the same full edit sheet (previously the Transactions list opened a smaller inline assign-category dialog). Category, account, "remember this card" mapping, and "apply to N siblings this cycle" controls all live there now.
+- **JaCoCo coverage report + ratchet in CI.** `:app:jacocoTestReport` produces HTML + XML; `scripts/coverage-ratchet.sh` enforces no-regression against `coverage-baseline.txt` on every PR.
+
+### Changed
+- **Home shows transactions, not categories.** Categories moved to the new Categories tab. Home keeps the cycle picker, bento tiles, burn-down summary, manual-entry FAB, and now the cycle's transaction list grouped by day.
+- **Bottom nav grows to four tabs.** "Transactions" tab is repurposed as "Categories"; the regular Transactions list is reachable as a sub-route from the needs-review tile, category tap, or account tap.
+- **Multipart Arabic SMS now parse.** `SmsIntentReader` concatenates all PDUs from one broadcast into a single logical body before parsing. Previously each fragment was tried independently and long Arabic messages (≥70 chars in UCS-2) never matched.
+
+### Fixed
+- **Needs-review filter** on the Transactions screen now includes uncategorized rows (matches the home tile's count) and excludes transfer rows (which legitimately have no category).
+- Tapping the Needs Review tile on Home no longer opens an empty list when the count is driven by uncategorized rows.
+
+### Tests
+- 230 new tests (266 total, was 36). Coverage 10.8% → 47.8% line. Robolectric-backed repository, DAO, migration, alerts, worker, and SMS-pipeline tests landed; pure-domain helpers (`BudgetRollup`, `DedupHash`, `DedupMatcher`, `ManualLineParser`, `SmallCategoryGate`, `PredictiveEvaluator` edges) gap-filled.
+
+### Migration
+- Room DB v2 → v3 via `Migration2to3`: adds `accounts` and `account_identifiers` tables, adds `account_id` + `transfer_account_id` columns to `transactions`, seeds a single "Cash" account (kind=CASH). Existing data preserved.
+
 ## [0.2.0] — 2026-05-28
 
 ### Changed
