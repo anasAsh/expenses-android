@@ -33,10 +33,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anasexpenses.budget.R
-import com.anasexpenses.budget.data.local.entity.CategoryEntity
 import com.anasexpenses.budget.data.local.entity.TxStatus
 import com.anasexpenses.budget.domain.money.formatJodFromMilli
 import com.anasexpenses.budget.ui.components.AccountDropdownField
+import com.anasexpenses.budget.ui.components.CategoryDropdownField
 import com.anasexpenses.budget.ui.components.BudgetButton
 import com.anasexpenses.budget.ui.components.BudgetDestructiveButton
 import com.anasexpenses.budget.ui.components.BudgetModalBottomSheet
@@ -217,18 +217,13 @@ fun TransactionEditScreen(
                 }
             }
             if (!isTransfer) {
-                Text(
-                    stringResource(R.string.assign_category_title),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                CategoryDropdownField(
+                    categories = categories,
+                    selectedCategoryId = categoryId,
+                    onCategoryIdChange = { categoryId = it },
+                    label = stringResource(R.string.assign_category_title),
+                    includeUnassigned = false,
                 )
-                categories.forEach { c ->
-                    CategoryRow(
-                        c = c,
-                        selected = categoryId == c.id,
-                        onSelect = { categoryId = c.id },
-                    )
-                }
                 // Rule + back-apply controls. Surface them only when the user actually picked a
                 // category (categoryId > 0); a noop pick (-1, unchanged) leaves the row alone.
                 val categoryChanged = categoryId > 0L && categoryId != (initial.categoryId ?: -1L)
@@ -342,19 +337,3 @@ fun TransactionEditScreen(
     }
 }
 
-@Composable
-private fun CategoryRow(
-    c: CategoryEntity,
-    selected: Boolean,
-    onSelect: () -> Unit,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onSelect),
-    ) {
-        Text(if (selected) "● " else "○ ")
-        Text(c.name)
-    }
-}

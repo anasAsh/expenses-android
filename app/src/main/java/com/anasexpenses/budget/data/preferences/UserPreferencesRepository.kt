@@ -34,7 +34,6 @@ class UserPreferencesRepository @Inject constructor(
         val dailyBackupTreeUri = stringPreferencesKey("daily_backup_tree_uri")
         val firstLaunchTourCompleted = booleanPreferencesKey("first_launch_tour_completed")
 
-        val defaultCashAccountId = longPreferencesKey("default_cash_account_id")
     }
 
     /**
@@ -89,18 +88,5 @@ class UserPreferencesRepository @Inject constructor(
         store.edit { it[Keys.firstLaunchTourCompleted] = value }
     }
 
-    /**
-     * Account used as the destination for ATM-withdrawal SMS and the default for manual
-     * entries. Null until the user (or app first-launch wiring) sets it; the data layer falls
-     * back to "first account by id" when unset.
-     */
-    val defaultCashAccountId: Flow<Long?> = store.data
-        .map { it[Keys.defaultCashAccountId] }
-        .distinctUntilChanged()
 
-    suspend fun setDefaultCashAccountId(id: Long?) {
-        store.edit { prefs ->
-            if (id == null) prefs.remove(Keys.defaultCashAccountId) else prefs[Keys.defaultCashAccountId] = id
-        }
-    }
 }

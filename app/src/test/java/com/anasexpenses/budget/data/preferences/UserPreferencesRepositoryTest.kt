@@ -39,7 +39,6 @@ class UserPreferencesRepositoryTest {
         repo.setSmsPermissionSkipped(false)
         repo.setFirstLaunchTourCompleted(false)
         repo.setSelectedCycleId(null)
-        repo.setDefaultCashAccountId(null)
         repo.setDailyBackupTreeUri(null)
         Unit
     }
@@ -110,18 +109,6 @@ class UserPreferencesRepositoryTest {
     }
 
     @Test
-    fun defaultCashAccountId_defaultsNull_persistsValue_andRemovesOnNull() = runTest {
-        val repo = UserPreferencesRepository(ctx)
-        assertNull(repo.defaultCashAccountId.first())
-
-        repo.setDefaultCashAccountId(7L)
-        assertEquals(7L, repo.defaultCashAccountId.first())
-
-        repo.setDefaultCashAccountId(null)
-        assertNull(repo.defaultCashAccountId.first())
-    }
-
-    @Test
     fun legacyCycleStartDay_whenUnset_returnsMinClampedDefault() = runTest {
         val repo = UserPreferencesRepository(ctx)
         // Never written by the repository; reads should fall back to BudgetCycle.MIN_START_DAY.
@@ -137,27 +124,17 @@ class UserPreferencesRepositoryTest {
     }
 
     @Test
-    fun setDefaultCashAccountId_overwritesPreviousValue() = runTest {
-        val repo = UserPreferencesRepository(ctx)
-        repo.setDefaultCashAccountId(10L)
-        repo.setDefaultCashAccountId(20L)
-        assertEquals(20L, repo.defaultCashAccountId.first())
-    }
-
-    @Test
     fun multipleFlows_independent_doNotInterfere() = runTest {
         val repo = UserPreferencesRepository(ctx)
         repo.setOnboardingComplete(true)
         repo.setSmsPermissionSkipped(true)
         repo.setSelectedCycleId(11L)
-        repo.setDefaultCashAccountId(22L)
         repo.setFirstLaunchTourCompleted(true)
         repo.setDailyBackupTreeUri("content://x")
 
         assertTrue(repo.onboardingComplete.first())
         assertTrue(repo.smsPermissionSkipped.first())
         assertEquals(11L, repo.selectedCycleId.first())
-        assertEquals(22L, repo.defaultCashAccountId.first())
         assertTrue(repo.firstLaunchTourCompleted.first())
         assertEquals("content://x", repo.dailyBackupTreeUri.first())
     }

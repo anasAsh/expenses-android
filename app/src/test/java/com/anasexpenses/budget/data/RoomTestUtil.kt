@@ -7,7 +7,6 @@ import com.anasexpenses.budget.alerts.BudgetAlertCoordinator
 import com.anasexpenses.budget.data.local.BudgetDatabase
 import com.anasexpenses.budget.data.local.entity.AccountEntity
 import com.anasexpenses.budget.data.local.entity.AccountIdentifierEntity
-import com.anasexpenses.budget.data.local.entity.AccountKind
 import com.anasexpenses.budget.data.local.entity.BankTemplateEntity
 import com.anasexpenses.budget.data.local.entity.CategoryEntity
 import com.anasexpenses.budget.data.local.entity.CycleEntity
@@ -103,10 +102,8 @@ object Builders {
     fun account(
         id: Long = 0,
         name: String = "Arab Bank Visa",
-        kind: String = AccountKind.CARD,
-        openingBalanceMilliJod: Long = 0L,
         createdAtEpochMillis: Long = 1_700_000_000_000L,
-    ) = AccountEntity(id, name, kind, openingBalanceMilliJod, createdAtEpochMillis)
+    ) = AccountEntity(id, name, createdAtEpochMillis)
 
     fun accountIdentifier(
         id: Long = 0,

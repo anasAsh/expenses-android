@@ -1,15 +1,10 @@
 package com.anasexpenses.budget.data
 
-import com.anasexpenses.budget.data.local.entity.AccountKind
 import com.anasexpenses.budget.data.local.entity.RuleSource
 import com.anasexpenses.budget.data.local.entity.TxSource
 import com.anasexpenses.budget.data.local.entity.TxStatus
-import com.anasexpenses.budget.data.preferences.UserPreferencesRepository
 import io.mockk.coVerify
-import io.mockk.every
-import io.mockk.mockk
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,13 +21,7 @@ import org.junit.Test
  */
 class TransactionRepositoryTest : BaseRepoTest() {
 
-    private fun userPrefs(defaultCashAccountId: Long? = null): UserPreferencesRepository {
-        val mock = mockk<UserPreferencesRepository>(relaxed = true)
-        every { mock.defaultCashAccountId } returns flowOf(defaultCashAccountId)
-        return mock
-    }
-
-    private fun repo(prefs: UserPreferencesRepository = userPrefs()): TransactionRepository =
+    private fun repo(): TransactionRepository =
         TransactionRepository(
             transactionDao = db.transactionDao(),
             cycleDao = db.cycleDao(),
@@ -41,7 +30,6 @@ class TransactionRepositoryTest : BaseRepoTest() {
             bankTemplateDao = db.bankTemplateDao(),
             accountDao = db.accountDao(),
             accountIdentifierDao = db.accountIdentifierDao(),
-            userPreferencesRepository = prefs,
             alertCoordinator = alertCoordinator,
             appMetricsRepository = metrics,
         )
@@ -88,7 +76,7 @@ class TransactionRepositoryTest : BaseRepoTest() {
     @Test
     fun ingestSmsBodies_englishCardSms_identifierMapped_routesToAccountAndAutoStatus() = runTest {
         aprilCycleId()
-        val accId = db.accountDao().insert(Builders.account(name = "Visa", kind = AccountKind.CARD))
+        val accId = db.accountDao().insert(Builders.account(name = "Visa"))
         db.accountIdentifierDao().insertReplace(Builders.accountIdentifier(accountId = accId, identifier = "1234"))
         val r = repo()
 
@@ -111,7 +99,7 @@ class TransactionRepositoryTest : BaseRepoTest() {
                 endEpochDay = Builders.epochDay(2027, 12, 31),
             ),
         )
-        val bankId = db.accountDao().insert(Builders.account(name = "Bank", kind = AccountKind.BANK))
+        val bankId = db.accountDao().insert(Builders.account(name = "Bank"))
         db.accountIdentifierDao().insertReplace(Builders.accountIdentifier(accountId = bankId, identifier = "5678"))
         val r = repo()
 
@@ -133,10 +121,11 @@ class TransactionRepositoryTest : BaseRepoTest() {
     @Test
     fun ingestSmsBodies_arabicWithdrawalSms_routesAsTransferToCashAccount() = runTest {
         aprilCycleId()
-        val bankId = db.accountDao().insert(Builders.account(name = "Bank", kind = AccountKind.BANK))
+        // Wallet inserted first → lowest id → resolveDefaultCashAccountId() returns it.
+        val walletId = db.accountDao().insert(Builders.account(name = "Wallet"))
+        val bankId = db.accountDao().insert(Builders.account(name = "Bank"))
         db.accountIdentifierDao().insertReplace(Builders.accountIdentifier(accountId = bankId, identifier = "9999"))
-        val cashId = db.accountDao().insert(Builders.account(name = "Wallet", kind = AccountKind.CASH))
-        val r = repo(userPrefs(defaultCashAccountId = cashId))
+        val r = repo()
 
         r.ingestSmsBodies(
             listOf(
@@ -146,7 +135,7 @@ class TransactionRepositoryTest : BaseRepoTest() {
 
         val row = rowsInAprilCycle().single()
         assertEquals(bankId, row.accountId)
-        assertEquals(cashId, row.transferAccountId)
+        assertEquals(walletId, row.transferAccountId)
         assertNull(row.categoryId)
         assertEquals(TxStatus.AUTO, row.status)
         assertEquals(100_000L, row.amountMilliJod)
@@ -253,7 +242,7 @@ class TransactionRepositoryTest : BaseRepoTest() {
     @Test
     fun ingestSmsBodies_unmappedIdentifier_fallsBackToMerchantHistoryAccount() = runTest {
         aprilCycleId()
-        val accId = db.accountDao().insert(Builders.account(name = "Visa", kind = AccountKind.CARD))
+        val accId = db.accountDao().insert(Builders.account(name = "Visa"))
         // Historical Carrefour row carries account_id = accId but the 9999 identifier is NOT mapped.
         db.transactionDao().insert(
             Builders.transaction(
@@ -281,10 +270,11 @@ class TransactionRepositoryTest : BaseRepoTest() {
     // -------------------------------------------------------------------------------------
 
     @Test
-    fun insertManualEntry_noChosenAccount_usesDefaultCashAccount() = runTest {
+    fun insertManualEntry_noChosenAccount_usesFirstAccount() = runTest {
         val cycleId = aprilCycleId()
-        val cashId = db.accountDao().insert(Builders.account(name = "Wallet", kind = AccountKind.CASH))
-        val r = repo(userPrefs(defaultCashAccountId = cashId))
+        // First account by id is the fallback default.
+        val firstId = db.accountDao().insert(Builders.account(name = "Wallet"))
+        val r = repo()
 
         val ok = r.insertManualEntry(
             merchantLabel = "Coffee",
@@ -295,7 +285,7 @@ class TransactionRepositoryTest : BaseRepoTest() {
 
         assertTrue(ok)
         val row = rowsInAprilCycle().single()
-        assertEquals(cashId, row.accountId)
+        assertEquals(firstId, row.accountId)
         assertEquals(TxSource.MANUAL, row.source)
         assertEquals(TxStatus.MANUAL, row.status)
         // Today is well outside the April cycle (date is 2026-06-04) → clamped to cycle end.
@@ -305,9 +295,9 @@ class TransactionRepositoryTest : BaseRepoTest() {
     @Test
     fun insertManualEntry_chosenAccountIdOverridesDefault() = runTest {
         val cycleId = aprilCycleId()
-        val defaultCash = db.accountDao().insert(Builders.account(name = "Default cash", kind = AccountKind.CASH))
-        val pickedCard = db.accountDao().insert(Builders.account(name = "Picked Card", kind = AccountKind.CARD))
-        val r = repo(userPrefs(defaultCashAccountId = defaultCash))
+        db.accountDao().insert(Builders.account(name = "Default"))
+        val pickedCard = db.accountDao().insert(Builders.account(name = "Picked Card"))
+        val r = repo()
 
         r.insertManualEntry(
             merchantLabel = "Coffee",
@@ -507,7 +497,7 @@ class TransactionRepositoryTest : BaseRepoTest() {
     @Test
     fun assignAccountAndOptionalIdentifierMapping_createMapping_persistsIdentifier() = runTest {
         aprilCycleId()
-        val accId = db.accountDao().insert(Builders.account(name = "Visa", kind = AccountKind.CARD))
+        val accId = db.accountDao().insert(Builders.account(name = "Visa"))
         val id = db.transactionDao().insert(
             Builders.transaction(
                 cardLast4 = "4242",
@@ -590,7 +580,7 @@ class TransactionRepositoryTest : BaseRepoTest() {
     @Test
     fun assignAccountAndOptionalIdentifierMapping_nullCardLast4_skipsMappingAndBackApply() = runTest {
         aprilCycleId()
-        val accId = db.accountDao().insert(Builders.account(name = "Wallet", kind = AccountKind.CASH))
+        val accId = db.accountDao().insert(Builders.account(name = "Wallet"))
         val id = db.transactionDao().insert(
             Builders.transaction(
                 cardLast4 = null,
@@ -680,12 +670,12 @@ class TransactionRepositoryTest : BaseRepoTest() {
     // -------------------------------------------------------------------------------------
 
     @Test
-    fun resolveDefaultCashAccountId_unsetPref_fallsBackToFirstAccountInTable() = runTest {
+    fun resolveDefaultCashAccountId_fallsBackToFirstAccountInTable() = runTest {
         val cycleId = aprilCycleId()
-        // Insert two accounts; firstId() returns the lowest id (i.e. the first inserted).
-        val firstAcc = db.accountDao().insert(Builders.account(name = "Cash", kind = AccountKind.CASH))
-        db.accountDao().insert(Builders.account(name = "Bank", kind = AccountKind.BANK))
-        val r = repo(userPrefs(defaultCashAccountId = null))
+        // firstId() returns the lowest id (i.e. the first inserted).
+        val firstAcc = db.accountDao().insert(Builders.account(name = "Cash"))
+        db.accountDao().insert(Builders.account(name = "Bank"))
+        val r = repo()
 
         r.insertManualEntry("Coffee", 2_500L, null, cycleId)
 

@@ -1,6 +1,5 @@
 package com.anasexpenses.budget.data
 
-import com.anasexpenses.budget.data.local.entity.AccountKind
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -26,7 +25,7 @@ class RoomTestUtilSmokeTest : BaseRepoTest() {
     @Test
     fun inMemoryRoom_canRoundTripAnAccountAndIdentifier() = runTest {
         val accId = db.accountDao().insert(
-            Builders.account(name = "Arab Bank Visa", kind = AccountKind.CARD),
+            Builders.account(name = "Arab Bank Visa"),
         )
         db.accountIdentifierDao().insertReplace(
             Builders.accountIdentifier(accountId = accId, identifier = "1234"),

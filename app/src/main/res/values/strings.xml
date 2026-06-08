@@ -29,6 +29,7 @@
     <string name="account_balance_line">Balance: %1$s JOD</string>
     <string name="account_spend_line">Spent this cycle: %1$s JOD</string>
     <string name="account_no_identifiers">No identifiers yet — add one to auto-link SMS.</string>
+    <string name="account_no_transactions">No transactions in this period.</string>
     <string name="account_delete_title">Delete this account?</string>
     <string name="account_delete_body">%1$s and its identifiers will be removed. Any transactions on it become unassigned (you can re-assign them later).</string>
     <string name="account_delete_confirm">Delete</string>

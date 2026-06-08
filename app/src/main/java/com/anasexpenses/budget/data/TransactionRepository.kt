@@ -16,7 +16,6 @@ import com.anasexpenses.budget.data.local.entity.TransactionEntity
 import com.anasexpenses.budget.data.local.entity.RuleSource
 import com.anasexpenses.budget.data.local.entity.TxSource
 import com.anasexpenses.budget.data.local.entity.TxStatus
-import com.anasexpenses.budget.data.preferences.UserPreferencesRepository
 import com.anasexpenses.budget.domain.PrdConstants
 import com.anasexpenses.budget.domain.dedup.DedupHash
 import com.anasexpenses.budget.domain.dedup.DedupMatcher
@@ -33,7 +32,6 @@ import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 
 @Singleton
 class TransactionRepository @Inject constructor(
@@ -44,7 +42,6 @@ class TransactionRepository @Inject constructor(
     private val bankTemplateDao: BankTemplateDao,
     private val accountDao: AccountDao,
     private val accountIdentifierDao: AccountIdentifierDao,
-    private val userPreferencesRepository: UserPreferencesRepository,
     private val alertCoordinator: BudgetAlertCoordinator,
     private val appMetricsRepository: AppMetricsRepository,
 ) {
@@ -164,11 +161,10 @@ class TransactionRepository @Inject constructor(
             else categoryDao.getByCycleAndName(txnCycle.id, ruleCategory.name)?.id
         }
 
-        val identifierUnmapped = accountId == null && fields.cardLast4.isNotEmpty()
         val status =
             when {
                 parsedCurrency != "JOD" -> TxStatus.NEEDS_REVIEW
-                identifierUnmapped -> TxStatus.NEEDS_REVIEW
+                accountId == null -> TxStatus.NEEDS_REVIEW
                 fields.isTransfer -> TxStatus.AUTO
                 merchantIsAmbiguous -> TxStatus.NEEDS_REVIEW
                 categoryId != null -> TxStatus.AUTO
@@ -225,13 +221,10 @@ class TransactionRepository @Inject constructor(
         refreshAlertsForDate(fields.dateEpochDay)
     }
 
-    /**
-     * Returns the user's chosen default cash account id, falling back to the first account in
-     * the table when the preference is unset. Migration2to3 seeds one such account on upgrade
-     * and the Room callback seeds one on fresh install, so this should always resolve.
-     */
-    private suspend fun resolveDefaultCashAccountId(): Long? =
-        userPreferencesRepository.defaultCashAccountId.first() ?: accountDao.firstId()
+    suspend fun backfillNullAccountToNeedsReview(): Int =
+        transactionDao.markNullAccountAsNeedsReview(System.currentTimeMillis())
+
+    private suspend fun resolveDefaultCashAccountId(): Long? = accountDao.firstId()
 
     /** One-line format: `merchant amount` (see [ManualLineParser]). */
     suspend fun insertManualLine(

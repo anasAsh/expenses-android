@@ -215,9 +215,6 @@ private fun BudgetRootScaffold() {
             }
             composable(Route.Accounts.route) {
                 AccountsScreen(
-                    onAccountClick = { accountId ->
-                        navController.navigate(Route.TransactionsForAccount.routeWithArgs(accountId))
-                    },
                     onAddAccount = {
                         navController.navigate(Route.AccountEdit.routeWithArgs(-1L))
                     },

@@ -184,12 +184,6 @@ interface TransactionDao {
         endDay: Long,
     ): Int
 
-    /**
-     * Spend on this account in the cycle, treating refunds as negative. Transfers (where
-     * `transfer_account_id` is non-null) are intentionally included on the *source* side: a
-     * withdrawal moves money out of the bank account, so it counts against the bank's running
-     * balance. The destination's balance line picks them up via [sumIncomingTransfersToAccount].
-     */
     @Query(
         """
         SELECT COALESCE(SUM(
@@ -208,22 +202,20 @@ interface TransactionDao {
         endDay: Long,
     ): Long?
 
-    /** Sum of transfer amounts arriving at this account in the range. Refunds and dismissed rows are skipped. */
     @Query(
         """
-        SELECT COALESCE(SUM(amount_milli_jod), 0)
-        FROM transactions
-        WHERE transfer_account_id = :accountId
-          AND status != 'dismissed'
-          AND is_refund = 0
+        SELECT * FROM transactions
+        WHERE account_id = :accountId
           AND date_epoch_day >= :startDay AND date_epoch_day <= :endDay
+          AND status != 'dismissed'
+        ORDER BY date_epoch_day DESC, time_second_of_day DESC, id DESC
         """,
     )
-    suspend fun sumIncomingTransfersToAccount(
+    fun observeTransactionsForAccount(
         accountId: Long,
         startDay: Long,
         endDay: Long,
-    ): Long?
+    ): Flow<List<TransactionEntity>>
 
     /**
      * 4-digit identifiers that have appeared in ingested SMS but aren't yet mapped to any
@@ -258,6 +250,14 @@ interface TransactionDao {
         """,
     )
     suspend fun getLatestAccountIdForMerchantToken(token: String): Long?
+
+    @Query(
+        """
+        UPDATE transactions SET status = 'needs_review', updated_at_epoch_millis = :now
+        WHERE account_id IS NULL AND status != 'dismissed'
+        """,
+    )
+    suspend fun markNullAccountAsNeedsReview(now: Long): Int
 
     @Query(
         """

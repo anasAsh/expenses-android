@@ -1,6 +1,5 @@
 package com.anasexpenses.budget.data
 
-import com.anasexpenses.budget.data.local.entity.AccountKind
 import com.anasexpenses.budget.data.local.entity.TxStatus
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -31,27 +30,12 @@ class AccountRepositoryTest : BaseRepoTest() {
     // ------------------------------------------------------------------
 
     @Test
-    fun addAccount_withDefaults_persistsBankKindAndZeroOpeningBalance() = runTest {
+    fun addAccount_persistsName() = runTest {
         val id = repo.addAccount(name = "Main Checking")
 
         val saved = db.accountDao().getById(id)
         assertNotNull(saved)
         assertEquals("Main Checking", saved!!.name)
-        assertEquals(AccountKind.BANK, saved.kind)
-        assertEquals(0L, saved.openingBalanceMilliJod)
-    }
-
-    @Test
-    fun addAccount_withCardKindAndOpeningBalance_persistsBothFields() = runTest {
-        val id = repo.addAccount(
-            name = "Travel Card",
-            kind = AccountKind.CARD,
-            openingBalanceMilliJod = 250_000L,
-        )
-
-        val saved = db.accountDao().getById(id)!!
-        assertEquals(AccountKind.CARD, saved.kind)
-        assertEquals(250_000L, saved.openingBalanceMilliJod)
     }
 
     @Test
@@ -101,7 +85,7 @@ class AccountRepositoryTest : BaseRepoTest() {
     @Test
     fun observeAccounts_emitsAllPersistedAccounts() = runTest {
         repo.addAccount(name = "Visa")
-        repo.addAccount(name = "Cash Wallet", kind = AccountKind.CASH)
+        repo.addAccount(name = "Cash Wallet")
 
         val emitted = repo.observeAccounts().first()
         assertEquals(2, emitted.size)
@@ -126,15 +110,13 @@ class AccountRepositoryTest : BaseRepoTest() {
     // ------------------------------------------------------------------
 
     @Test
-    fun updateAccount_roundTripsNameAndOpeningBalance() = runTest {
+    fun updateAccount_roundTripsName() = runTest {
         val id = repo.addAccount(name = "Original")
         val saved = db.accountDao().getById(id)!!
 
-        repo.updateAccount(saved.copy(name = "Renamed", openingBalanceMilliJod = 75_000L))
+        repo.updateAccount(saved.copy(name = "Renamed"))
 
-        val updated = db.accountDao().getById(id)!!
-        assertEquals("Renamed", updated.name)
-        assertEquals(75_000L, updated.openingBalanceMilliJod)
+        assertEquals("Renamed", db.accountDao().getById(id)!!.name)
     }
 
     // ------------------------------------------------------------------
@@ -442,74 +424,6 @@ class AccountRepositoryTest : BaseRepoTest() {
         val accountId = repo.addAccount(name = "Empty Card")
         val sum = repo.sumSpendForAccount(accountId, 0L, Long.MAX_VALUE)
         assertEquals(0L, sum)
-    }
-
-    // ------------------------------------------------------------------
-    // sumIncomingTransfers
-    // ------------------------------------------------------------------
-
-    @Test
-    fun sumIncomingTransfers_sumsOnlyNonRefundNonDismissedTransferDestinations() = runTest {
-        val destAccount = repo.addAccount(name = "Cash")
-        val sourceAccount = repo.addAccount(name = "Bank")
-        val cycleStart = Builders.DEFAULT_DAY - 2
-        val cycleEnd = Builders.DEFAULT_DAY + 5
-
-        // Counted: 4000
-        db.transactionDao().insert(
-            Builders.transaction(
-                amountMilliJod = 4_000L,
-                accountId = sourceAccount,
-                transferAccountId = destAccount,
-                merchant = "T1",
-                dateEpochDay = Builders.DEFAULT_DAY,
-            ),
-        )
-        // Counted: 2500
-        db.transactionDao().insert(
-            Builders.transaction(
-                amountMilliJod = 2_500L,
-                accountId = sourceAccount,
-                transferAccountId = destAccount,
-                merchant = "T2",
-                dateEpochDay = Builders.DEFAULT_DAY + 1,
-            ),
-        )
-        // Refund — excluded.
-        db.transactionDao().insert(
-            Builders.transaction(
-                amountMilliJod = 1_000L,
-                isRefund = true,
-                accountId = sourceAccount,
-                transferAccountId = destAccount,
-                merchant = "T3",
-                dateEpochDay = Builders.DEFAULT_DAY + 2,
-            ),
-        )
-        // Dismissed — excluded.
-        db.transactionDao().insert(
-            Builders.transaction(
-                amountMilliJod = 5_000L,
-                status = TxStatus.DISMISSED,
-                accountId = sourceAccount,
-                transferAccountId = destAccount,
-                merchant = "T4",
-                dateEpochDay = Builders.DEFAULT_DAY + 3,
-            ),
-        )
-        // Out of range — excluded.
-        db.transactionDao().insert(
-            Builders.transaction(
-                amountMilliJod = 10_000L,
-                accountId = sourceAccount,
-                transferAccountId = destAccount,
-                merchant = "T5",
-                dateEpochDay = cycleEnd + 100,
-            ),
-        )
-
-        val sum = repo.sumIncomingTransfers(destAccount, cycleStart, cycleEnd)
-        assertEquals(6_500L, sum)
     }
 
     // ------------------------------------------------------------------
