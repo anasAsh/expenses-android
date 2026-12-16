@@ -132,6 +132,7 @@
     <string name="transaction_needs_category">بحاجة لفئة</string>
     <string name="needs_review_reason_low_confidence">تعذّر القراءة بدقّة — تحقّق من المبلغ والتاجر.</string>
     <string name="needs_review_reason_currency">حُوِّلت من عملة أجنبية — تحقّق من المبلغ.</string>
+    <string name="needs_review_reason_ambiguous">صُنِّف هذا التاجر ضمن فئات مختلفة — اختر الفئة المناسبة.</string>
     <string name="transaction_unassigned">غير مصنّف</string>
     <string name="home_add_category">إضافة فئة</string>
     <string name="home_copy_last_cycle">نسخ من الدورة الماضية</string>

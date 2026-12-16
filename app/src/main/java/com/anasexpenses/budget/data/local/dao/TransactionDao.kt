@@ -259,6 +259,12 @@ interface TransactionDao {
     )
     suspend fun markNullAccountAsNeedsReview(now: Long): Int
 
+    @Query("SELECT * FROM transactions WHERE status = 'needs_review'")
+    suspend fun getNeedsReview(): List<TransactionEntity>
+
+    @Query("SELECT * FROM transactions WHERE normalized_merchant_token = :token")
+    suspend fun getAllByMerchantToken(token: String): List<TransactionEntity>
+
     @Query(
         """
         UPDATE transactions SET account_id = NULL, updated_at_epoch_millis = :now

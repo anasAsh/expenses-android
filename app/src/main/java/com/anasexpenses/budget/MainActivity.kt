@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -21,12 +22,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.runtime.DisposableEffect
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -38,6 +37,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
+import com.anasexpenses.budget.domain.FeatureFlags
 import com.anasexpenses.budget.ui.accounts.AccountEditScreen
 import com.anasexpenses.budget.ui.accounts.AccountsScreen
 import com.anasexpenses.budget.ui.categories.CategoriesScreen
@@ -56,12 +56,21 @@ import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    /**
+     * A deep link delivered to the running activity (notification tap), held until the nav
+     * graph exists — the activity may still be on its loading state when the intent arrives.
+     */
+    private var pendingDeepLink by mutableStateOf<Intent?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             BudgetTheme {
-                BudgetAppEntry()
+                BudgetAppEntry(
+                    pendingDeepLink = pendingDeepLink,
+                    onDeepLinkConsumed = { pendingDeepLink = null },
+                )
             }
         }
     }
@@ -69,11 +78,12 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (intent.action == Intent.ACTION_VIEW) pendingDeepLink = intent
     }
 }
 
 @Composable
-private fun BudgetAppEntry() {
+private fun BudgetAppEntry(pendingDeepLink: Intent?, onDeepLinkConsumed: () -> Unit) {
     val rootVm: RootViewModel = hiltViewModel()
     val state by rootVm.uiState.collectAsStateWithLifecycle()
     when (state) {
@@ -88,32 +98,16 @@ private fun BudgetAppEntry() {
         RootUiState.NeedsOnboarding -> OnboardingScreen()
         RootUiState.Ready -> {
             PostNotificationsPermissionEffect()
-            BudgetRootScaffold()
+            BudgetRootScaffold(pendingDeepLink, onDeepLinkConsumed)
         }
     }
 }
 
 @Composable
-private fun BudgetRootScaffold() {
+private fun BudgetRootScaffold(pendingDeepLink: Intent?, onDeepLinkConsumed: () -> Unit) {
     val navController = rememberNavController()
-    val context = LocalContext.current
-    val activity = context as ComponentActivity
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
-
-    DisposableEffect(lifecycle, navController) {
-        val o = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                val i = activity.intent
-                if (i?.action == Intent.ACTION_VIEW) {
-                    navController.handleDeepLink(i)
-                }
-            }
-        }
-        lifecycle.addObserver(o)
-        onDispose { lifecycle.removeObserver(o) }
-    }
 
     val homeLabel = stringResource(R.string.nav_home)
     val categoriesLabel = stringResource(R.string.nav_categories)
@@ -132,7 +126,7 @@ private fun BudgetRootScaffold() {
         modifier = Modifier.fillMaxSize(),
         bottomBar = {
             BudgetBottomNav(
-                items = listOf(
+                items = listOfNotNull(
                     BudgetNavItem(
                         icon = Icons.Default.Home,
                         iconContentDescription = homeLabel,
@@ -166,7 +160,7 @@ private fun BudgetRootScaffold() {
                                 r.startsWith("accountEdit/")
                         } == true,
                         onClick = { navigateTopLevel(Route.Accounts.route) },
-                    ),
+                    ).takeIf { FeatureFlags.ACCOUNTS_ENABLED },
                     BudgetNavItem(
                         icon = Icons.Default.Settings,
                         iconContentDescription = settingsLabel,
@@ -178,7 +172,8 @@ private fun BudgetRootScaffold() {
             )
         },
     ) { innerPadding ->
-        Box(modifier = Modifier.padding(innerPadding)) {
+        // Consume the insets so each screen's own Scaffold doesn't pad for the system bars again.
+        Box(modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)) {
             NavHost(
                 navController = navController,
                 startDestination = Route.Home.route,
@@ -302,6 +297,16 @@ private fun BudgetRootScaffold() {
                 CategoryEditScreen(onClose = { navController.popBackStack() })
             }
             }
+        }
+    }
+
+    // NavHost resolves the launch intent's deep link itself when it sets its graph. Intents that
+    // arrive later are forwarded here; the effect runs after NavHost has composed, so the graph
+    // is always in place.
+    LaunchedEffect(pendingDeepLink) {
+        if (pendingDeepLink != null) {
+            navController.handleDeepLink(pendingDeepLink)
+            onDeepLinkConsumed()
         }
     }
 }

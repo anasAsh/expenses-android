@@ -13,6 +13,7 @@ import com.anasexpenses.budget.data.local.entity.CycleEntity
 import com.anasexpenses.budget.data.local.entity.TransactionEntity
 import com.anasexpenses.budget.data.local.entity.TxStatus
 import com.anasexpenses.budget.data.preferences.UserPreferencesRepository
+import com.anasexpenses.budget.domain.FeatureFlags
 import com.anasexpenses.budget.domain.alerts.PredictiveEvaluator
 import com.anasexpenses.budget.domain.budget.BudgetRollup
 import com.anasexpenses.budget.domain.money.JodMoney
@@ -57,7 +58,7 @@ class HomeViewModel @Inject constructor(
 
     /** All accounts (global). Used to label transfer rows with the destination name. */
     val accounts: StateFlow<List<AccountEntity>> =
-        accountRepository.observeAccounts()
+        (if (FeatureFlags.ACCOUNTS_ENABLED) accountRepository.observeAccounts() else flowOf(emptyList()))
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     init {
@@ -147,13 +148,17 @@ class HomeViewModel @Inject constructor(
                 }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** Spend in transactions with no category (non-dismissed), signed milli-JOD. */
+    /** Spend in non-transfer transactions with no category (non-dismissed), signed milli-JOD. */
     val unassignedSpendMilliJod: StateFlow<Long> =
         selectedCycle.flatMapLatest { cycle ->
             if (cycle == null) flowOf(0L) else
                 transactionRepository.observeTransactionsInCycle(cycle.id).map { transactions ->
                     transactions
-                        .filter { it.categoryId == null && it.status != TxStatus.DISMISSED }
+                        .filter {
+                            it.categoryId == null &&
+                                it.transferAccountId == null &&
+                                it.status != TxStatus.DISMISSED
+                        }
                         .sumOf { BudgetRollup.signedAmountMilliJod(it) }
                 }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
@@ -234,6 +239,7 @@ class HomeViewModel @Inject constructor(
                 onResult(false)
                 return@launch
             }
+            if (categoryRepository.categoryNameExists(cycleId, n)) { onResult(false); return@launch }
             categoryRepository.addCategory(cycleId, n, milli, excludedFromSpend)
             onResult(true)
         }

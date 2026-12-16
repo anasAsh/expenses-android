@@ -1,6 +1,8 @@
 package com.anasexpenses.budget.domain.money
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -19,5 +21,13 @@ class CurrencyToJodConverterTest {
     @Test
     fun toMilliJod_unsupportedCurrency_returnsNull() {
         assertNull(CurrencyToJodConverter.toMilliJod(10_000L, "XYZ"))
+    }
+
+    @Test
+    fun mentionsForeignCurrency_detectsSupportedNonJodCodesOnly() {
+        assertTrue(CurrencyToJodConverter.mentionsForeignCurrency("from APPLE.COM for USD 10.500 on"))
+        assertFalse(CurrencyToJodConverter.mentionsForeignCurrency("from CARREFOUR AMMAN for JOD 55.000 on"))
+        assertFalse(CurrencyToJodConverter.mentionsForeignCurrency("from EUROMART for JOD 5.000 on"))
+        assertFalse(CurrencyToJodConverter.mentionsForeignCurrency(null))
     }
 }

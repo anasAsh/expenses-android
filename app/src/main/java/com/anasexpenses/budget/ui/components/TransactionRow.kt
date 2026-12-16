@@ -25,7 +25,9 @@ import androidx.compose.ui.unit.dp
 import com.anasexpenses.budget.R
 import com.anasexpenses.budget.data.local.entity.TransactionEntity
 import com.anasexpenses.budget.data.local.entity.TxStatus
+import com.anasexpenses.budget.domain.FeatureFlags
 import com.anasexpenses.budget.domain.PrdConstants
+import com.anasexpenses.budget.domain.money.CurrencyToJodConverter
 import com.anasexpenses.budget.ui.theme.LocalSpacing
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -50,7 +52,8 @@ fun TransactionRow(
     val needsCategory =
         !isTransfer && transaction.categoryId == null && transaction.status != TxStatus.DISMISSED
     val needsReview = transaction.status == TxStatus.NEEDS_REVIEW
-    val identifierUnmapped = transaction.accountId == null && !transaction.cardLast4.isNullOrEmpty()
+    val identifierUnmapped = FeatureFlags.ACCOUNTS_ENABLED &&
+        transaction.accountId == null && !transaction.cardLast4.isNullOrEmpty()
 
     val container = if (needsCategory) {
         MaterialTheme.colorScheme.tertiaryContainer
@@ -118,10 +121,12 @@ fun TransactionRow(
                     val reasonRes = when {
                         identifierUnmapped ->
                             R.string.needs_review_reason_unmapped_account
-                        transaction.confidence >= PrdConstants.CONFIDENCE_AUTO_MIN ->
+                        transaction.confidence < PrdConstants.CONFIDENCE_AUTO_MIN ->
+                            R.string.needs_review_reason_low_confidence
+                        CurrencyToJodConverter.mentionsForeignCurrency(transaction.rawSms) ->
                             R.string.needs_review_reason_currency
                         else ->
-                            R.string.needs_review_reason_low_confidence
+                            R.string.needs_review_reason_ambiguous
                     }
                     Text(
                         stringResource(reasonRes),

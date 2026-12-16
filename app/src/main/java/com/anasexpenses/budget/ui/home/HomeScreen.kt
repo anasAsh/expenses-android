@@ -39,6 +39,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -54,6 +57,9 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.launch
+
+/** Bottom space that lets the last list row scroll clear of the FAB. */
+private val FabClearance = 88.dp
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -171,7 +177,7 @@ fun HomeScreen(
                 .padding(padding)
                 .padding(horizontal = s.lg),
             verticalArrangement = Arrangement.spacedBy(s.md),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = s.md),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(top = s.md, bottom = FabClearance),
         ) {
             item("permission_banner") {
                 SmsBankPermissionBanner(modifier = Modifier.padding(bottom = s.xs))
@@ -320,8 +326,14 @@ fun HomeScreen(
         }
     }
 
+    // A system dialog on top (the notification permission prompt on first launch) takes window
+    // focus; hold the tip until it's gone so it isn't shown, and timed out, behind it.
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    val fabClearancePx = with(LocalDensity.current) { FabClearance.roundToPx() }
     Coachmark(
-        visible = !tourCompleted,
+        visible = !tourCompleted && windowFocused,
+        alignment = Alignment.BottomEnd,
+        offset = IntOffset(0, -fabClearancePx),
         onDismiss = { tourViewModel.markTourCompleted() },
         body = stringResource(R.string.coachmark_fab_body),
         actionLabel = stringResource(R.string.coachmark_dismiss),

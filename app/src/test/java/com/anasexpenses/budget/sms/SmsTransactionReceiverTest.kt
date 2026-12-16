@@ -6,6 +6,7 @@ import android.content.Intent
 import android.provider.Telephony
 import android.telephony.SmsMessage
 import androidx.test.core.app.ApplicationProvider
+import com.anasexpenses.budget.data.IncomingSms
 import com.anasexpenses.budget.data.TransactionRepository
 import dagger.hilt.android.EntryPointAccessors
 import io.mockk.coEvery
@@ -79,6 +80,7 @@ class SmsTransactionReceiverTest {
     private fun smsMessageWithBody(body: String?): SmsMessage {
         val msg = mockk<SmsMessage>()
         every { msg.messageBody } returns body
+        every { msg.timestampMillis } returns SENT_AT
         return msg
     }
 
@@ -116,7 +118,7 @@ class SmsTransactionReceiverTest {
         verify(exactly = 0) {
             EntryPointAccessors.fromApplication(any<Context>(), SmsReceiverEntryPoint::class.java)
         }
-        coVerify(exactly = 0) { repo.ingestSmsBodies(any()) }
+        coVerify(exactly = 0) { repo.ingestSms(any()) }
     }
 
     @Test
@@ -127,28 +129,34 @@ class SmsTransactionReceiverTest {
 
         newReceiver().onReceive(context, intent)
 
-        coVerify(exactly = 1) { repo.ingestSmsBodies(listOf(part1 + part2)) }
+        // SENT_AT is far from "now", so the receiver drops it rather than trust a bad SMSC clock.
+        coVerify(exactly = 1) { repo.ingestSms(listOf(IncomingSms(part1 + part2, null))) }
     }
 
     @Test
     fun onReceive_smsReceivedActionWithoutPdus_invokesRepoWithEmptyList() = runTest {
-        // The current code path always calls ingestSmsBodies, even with empty input.
+        // The current code path always calls ingestSms, even with empty input.
         // Pin that behavior so a refactor that adds short-circuit gating is intentional.
         val intent = Intent(Telephony.Sms.Intents.SMS_RECEIVED_ACTION)
 
         newReceiver().onReceive(context, intent)
 
-        coVerify(exactly = 1) { repo.ingestSmsBodies(emptyList()) }
+        coVerify(exactly = 1) { repo.ingestSms(emptyList()) }
     }
 
     @Test
     fun onReceive_repositoryThrows_isCaughtAndDoesNotPropagate() = runTest {
         val intent = intentWithBodies("anything")
-        coEvery { repo.ingestSmsBodies(any()) } throws RuntimeException("boom")
+        coEvery { repo.ingestSms(any()) } throws RuntimeException("boom")
 
         // Must not throw — the receiver swallows ingest errors after logging.
         newReceiver().onReceive(context, intent)
 
-        coVerify(exactly = 1) { repo.ingestSmsBodies(listOf("anything")) }
+        coVerify(exactly = 1) { repo.ingestSms(listOf(IncomingSms("anything", null))) }
+    }
+
+    private companion object {
+        /** 2026-04-04T10:52:00Z — a fixed service-centre timestamp for mocked messages. */
+        const val SENT_AT = 1_775_299_920_000L
     }
 }

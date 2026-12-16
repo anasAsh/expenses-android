@@ -34,6 +34,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anasexpenses.budget.R
 import com.anasexpenses.budget.data.local.entity.TxStatus
+import com.anasexpenses.budget.domain.FeatureFlags
 import com.anasexpenses.budget.domain.money.formatJodFromMilli
 import com.anasexpenses.budget.ui.components.AccountDropdownField
 import com.anasexpenses.budget.ui.components.CategoryDropdownField
@@ -165,7 +166,9 @@ fun TransactionEditScreen(
                 Text(stringResource(R.string.transaction_edit_dismissed), modifier = Modifier.weight(1f))
                 Switch(checked = dismissed, onCheckedChange = { dismissed = it })
             }
-            if (accounts.isEmpty()) {
+            if (!FeatureFlags.ACCOUNTS_ENABLED) {
+                // Accounts are off: no account or card-linking controls.
+            } else if (accounts.isEmpty()) {
                 Text(
                     stringResource(R.string.transaction_edit_no_accounts_yet),
                     style = MaterialTheme.typography.bodySmall,
@@ -284,7 +287,7 @@ fun TransactionEditScreen(
                             categoryId = categoryId.takeIf { it > 0L },
                             accountId = accountId.takeIf { it > 0L },
                             transferAccountId = transferAccountId.takeIf { it > 0L },
-                            rememberIdentifier = rememberIdentifier && canRemember,
+                            rememberIdentifier = rememberIdentifier && canRemember && FeatureFlags.ACCOUNTS_ENABLED,
                             backApplyAccountToSiblings = backApplyToSiblings && canRemember,
                             rememberCategoryRule = rememberCategoryRule,
                             backApplyCategoryToSiblings = backApplyCategoryToSiblings,

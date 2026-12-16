@@ -56,6 +56,8 @@ Bank SMS patterns are stored in `BankTemplateEntity` (user-configurable regexes)
 - Month handling: `YearMonth` throughout. `UserPreferencesRepository.selectedMonth` persists the current view.
 - Dedup: `DedupHash` (SHA-256 of amount+merchant+card+date) for pending/settled linkage; `DedupMatcher` for fuzzy ±5 min window checks.
 - Category rules: `RuleEntity` maps `normalized_merchant_token → categoryId`. `TransactionRepository.assignCategoryAndOptionalRule()` can back-apply to all uncategorized transactions in the month.
+- Feature flags: `domain/FeatureFlags.kt`. **Accounts are currently off** (`ACCOUNTS_ENABLED = false`): no Accounts tab or account fields, SMS ingestion ignores account/identifier linking, and withdrawal SMS are ordinary spend. `TransactionRepository.accountsEnabled` mirrors the flag so tests can cover both modes.
+- Startup repairs: `TransactionRepository.runStartupMaintenance()` (called from `RootViewModel`) re-tokenises `unknown` merchants and, with accounts off, releases rows held in review only for account reasons.
 - Logging: Use `BudgetLog` wrapper (strips calls in release via ProGuard).
 - DI qualifiers: `@IoDispatcher` for IO work, `@ApplicationScope` for long-lived coroutines.
 

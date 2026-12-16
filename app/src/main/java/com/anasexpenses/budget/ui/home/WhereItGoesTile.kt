@@ -37,7 +37,8 @@ fun WhereItGoesTile(
     val s = LocalSpacing.current
 
     // Top 3 by abs spend; everything else collapses into "Other".
-    val nonZero = rows.filter { it.spentMilliJod > 0L }
+    // Excluded categories are left out so the slices add up to the "Spent this cycle" headline.
+    val nonZero = rows.filter { it.spentMilliJod > 0L && !it.category.excludedFromSpend }
         .sortedByDescending { it.spentMilliJod }
     val top = nonZero.take(3)
     val rest = nonZero.drop(3).sumOf { it.spentMilliJod }

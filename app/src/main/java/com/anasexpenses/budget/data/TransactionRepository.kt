@@ -16,22 +16,31 @@ import com.anasexpenses.budget.data.local.entity.TransactionEntity
 import com.anasexpenses.budget.data.local.entity.RuleSource
 import com.anasexpenses.budget.data.local.entity.TxSource
 import com.anasexpenses.budget.data.local.entity.TxStatus
+import com.anasexpenses.budget.domain.FeatureFlags
 import com.anasexpenses.budget.domain.PrdConstants
 import com.anasexpenses.budget.domain.dedup.DedupHash
 import com.anasexpenses.budget.domain.dedup.DedupMatcher
 import com.anasexpenses.budget.domain.manual.ManualLineParser
 import com.anasexpenses.budget.domain.merchant.MerchantNormalizer
 import com.anasexpenses.budget.domain.money.CurrencyToJodConverter
+import com.anasexpenses.budget.domain.money.JodMoney
 import com.anasexpenses.budget.domain.time.epochMillisFrom
 import com.anasexpenses.budget.sms.parser.ParseOutcome
 import com.anasexpenses.budget.sms.parser.ParsedBankSms
 import com.anasexpenses.budget.sms.parser.RegexBankSmsParser
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+
+/**
+ * One SMS to ingest. [receivedAtMillis] dates messages whose body carries no timestamp of its
+ * own (Click payments); null falls back to the moment of ingestion.
+ */
+data class IncomingSms(val body: String, val receivedAtMillis: Long? = null)
 
 @Singleton
 class TransactionRepository @Inject constructor(
@@ -46,6 +55,9 @@ class TransactionRepository @Inject constructor(
     private val appMetricsRepository: AppMetricsRepository,
 ) {
     private val zone: ZoneId get() = ZoneId.systemDefault()
+
+    /** Mirrors [FeatureFlags.ACCOUNTS_ENABLED]; a property so tests can exercise both modes. */
+    internal var accountsEnabled: Boolean = FeatureFlags.ACCOUNTS_ENABLED
 
     /** Observe non-dismissed transactions falling within [cycleId]'s start/end day range. */
     fun observeTransactionsInCycle(cycleId: Long): Flow<List<TransactionEntity>> =
@@ -72,10 +84,12 @@ class TransactionRepository @Inject constructor(
                 .collect { emit(it) }
         }
 
-    suspend fun ingestSmsBodies(rawBodies: List<String>) {
+    suspend fun ingestSmsBodies(rawBodies: List<String>) = ingestSms(rawBodies.map { IncomingSms(it) })
+
+    suspend fun ingestSms(messages: List<IncomingSms>) {
         val template = bankTemplateDao.getByBankAndLanguage(BudgetSeed.BANK_ID_ARAB, "en")
-        for (body in rawBodies) {
-            ingestArabBankSms(normalizeBankSmsBody(body), template)
+        for (message in messages) {
+            ingestArabBankSms(normalizeBankSmsBody(message.body), template, message.receivedAtMillis)
         }
     }
 
@@ -87,7 +101,14 @@ class TransactionRepository @Inject constructor(
             .replace(' ', ' ')
     }
 
-    private fun parseArabBankSms(rawSms: String, template: BankTemplateEntity?): ParseOutcome {
+    private fun parseArabBankSms(
+        rawSms: String,
+        template: BankTemplateEntity?,
+        receivedAtMillis: Long? = null,
+    ): ParseOutcome {
+        val receivedAt = receivedAtMillis?.let { Instant.ofEpochMilli(it).atZone(zone) }
+        val fallbackDateEpochDay = receivedAt?.toLocalDate()?.toEpochDay()
+        val fallbackTimeSecondOfDay = receivedAt?.toLocalTime()?.toSecondOfDay()
         if (rawSms.contains("حركة سحب")) {
             when (val withdrawal = RegexBankSmsParser.parseArabAccountWithdrawal(rawSms)) {
                 is ParseOutcome.Success -> return withdrawal
@@ -95,7 +116,13 @@ class TransactionRepository @Inject constructor(
             }
         }
         if (rawSms.contains("كليك")) {
-            when (val click = RegexBankSmsParser.parseArabClickCredit(rawSms)) {
+            when (
+                val click = RegexBankSmsParser.parseArabClickCredit(
+                    rawSms,
+                    fallbackDateEpochDay,
+                    fallbackTimeSecondOfDay,
+                )
+            ) {
                 is ParseOutcome.Success -> return click
                 else -> {}
             }
@@ -110,12 +137,16 @@ class TransactionRepository @Inject constructor(
             is ParseOutcome.Success -> return o
             else -> {}
         }
-        return RegexBankSmsParser.parseArabClickCredit(rawSms)
+        return RegexBankSmsParser.parseArabClickCredit(rawSms, fallbackDateEpochDay, fallbackTimeSecondOfDay)
     }
 
-    private suspend fun ingestArabBankSms(rawSms: String, template: BankTemplateEntity?) {
+    private suspend fun ingestArabBankSms(
+        rawSms: String,
+        template: BankTemplateEntity?,
+        receivedAtMillis: Long?,
+    ) {
         if (rawSms.isEmpty()) return
-        when (val outcome = parseArabBankSms(rawSms, template)) {
+        when (val outcome = parseArabBankSms(rawSms, template, receivedAtMillis)) {
             ParseOutcome.NoMatch -> return
             is ParseOutcome.Failure -> return
             is ParseOutcome.Success -> {
@@ -140,18 +171,22 @@ class TransactionRepository @Inject constructor(
         // fall back to the most recent non-dismissed transaction with the same merchant token
         // that already has an account. This catches replacement cards, alternate SMS shapes,
         // and any case where the user has consistently bucketed a merchant.
-        val accountId: Long? = accountIdentifierDao.getByIdentifier(fields.cardLast4)?.accountId
-            ?: transactionDao.getLatestAccountIdForMerchantToken(token)
+        val accountId: Long? = if (!accountsEnabled) null else
+            accountIdentifierDao.getByIdentifier(fields.cardLast4)?.accountId
+                ?: transactionDao.getLatestAccountIdForMerchantToken(token)
 
         // Transfer routing: withdrawal SMS go from the source account to the user's cash account.
-        val transferDestinationId: Long? = if (fields.isTransfer) resolveDefaultCashAccountId() else null
+        // With accounts disabled there is no cash account to route to, so a withdrawal is
+        // ingested as ordinary spend the user can categorise or dismiss.
+        val isTransfer = accountsEnabled && fields.isTransfer
+        val transferDestinationId: Long? = if (isTransfer) resolveDefaultCashAccountId() else null
 
         // Skip rule lookup / category resolution for transfers — they never count toward category
         // totals. For regular spend, fall through to the existing logic.
-        val rule = if (fields.isTransfer) null else ruleDao.getByMerchantToken(token)
-        val merchantIsAmbiguous = !fields.isTransfer &&
+        val rule = if (isTransfer) null else ruleDao.getByMerchantToken(token)
+        val merchantIsAmbiguous = !isTransfer &&
             transactionDao.distinctCategoryNamesForToken(token) > 1
-        val categoryId: Long? = if (fields.isTransfer) null else run {
+        val categoryId: Long? = if (isTransfer) null else run {
             if (merchantIsAmbiguous) return@run null
             val ruleCategoryId = rule?.categoryId ?: return@run null
             val ruleCategory = categoryDao.getById(ruleCategoryId)
@@ -164,8 +199,8 @@ class TransactionRepository @Inject constructor(
         val status =
             when {
                 parsedCurrency != "JOD" -> TxStatus.NEEDS_REVIEW
-                accountId == null -> TxStatus.NEEDS_REVIEW
-                fields.isTransfer -> TxStatus.AUTO
+                accountsEnabled && accountId == null -> TxStatus.NEEDS_REVIEW
+                isTransfer -> TxStatus.AUTO
                 merchantIsAmbiguous -> TxStatus.NEEDS_REVIEW
                 categoryId != null -> TxStatus.AUTO
                 confidence >= PrdConstants.CONFIDENCE_AUTO_MIN -> TxStatus.AUTO
@@ -221,8 +256,60 @@ class TransactionRepository @Inject constructor(
         refreshAlertsForDate(fields.dateEpochDay)
     }
 
-    suspend fun backfillNullAccountToNeedsReview(): Int =
-        transactionDao.markNullAccountAsNeedsReview(System.currentTimeMillis())
+    /**
+     * Idempotent data repairs run once per app start.
+     *
+     * - Recomputes merchant tokens stored as [MerchantNormalizer.UNKNOWN_TOKEN] (Arabic names
+     *   used to collapse into it) and drops any rule keyed on that catch-all token.
+     * - Accounts on: rows without an account are held for review. Accounts off: rows that were
+     *   held only for an account reason are released again.
+     */
+    suspend fun runStartupMaintenance() {
+        repairUnknownMerchantTokens()
+        if (accountsEnabled) {
+            transactionDao.markNullAccountAsNeedsReview(System.currentTimeMillis())
+        } else {
+            releaseAccountOnlyNeedsReview()
+        }
+    }
+
+    private suspend fun repairUnknownMerchantTokens() {
+        val now = System.currentTimeMillis()
+        for (t in transactionDao.getAllByMerchantToken(MerchantNormalizer.UNKNOWN_TOKEN)) {
+            val token = MerchantNormalizer.merchantToken(t.merchant)
+            if (token != t.normalizedMerchantToken) {
+                transactionDao.update(t.copy(normalizedMerchantToken = token, updatedAtEpochMillis = now))
+            }
+        }
+        ruleDao.deleteByMerchantToken(MerchantNormalizer.UNKNOWN_TOKEN)
+    }
+
+    /**
+     * Re-applies the ingest status rules, minus the account check, to rows in review. Covers
+     * rows held for a missing account and rows whose account was back-applied later without
+     * their status being revisited.
+     */
+    private suspend fun releaseAccountOnlyNeedsReview() {
+        val now = System.currentTimeMillis()
+        for (t in transactionDao.getNeedsReview()) {
+            val released = when {
+                t.source == TxSource.MANUAL -> TxStatus.MANUAL
+                t.transferAccountId != null -> TxStatus.AUTO
+                isForeignCurrencySms(t.rawSms) -> continue
+                t.categoryId != null -> TxStatus.AUTO
+                transactionDao.distinctCategoryNamesForToken(t.normalizedMerchantToken) > 1 -> continue
+                t.confidence >= PrdConstants.CONFIDENCE_AUTO_MIN -> TxStatus.AUTO
+                else -> continue
+            }
+            transactionDao.update(t.copy(status = released, updatedAtEpochMillis = now))
+        }
+    }
+
+    /** True when [rawSms] is missing, unparseable, or in a currency other than JOD. */
+    private fun isForeignCurrencySms(rawSms: String?): Boolean {
+        val outcome = rawSms?.let { parseArabBankSms(it, template = null) } as? ParseOutcome.Success
+        return outcome?.fields?.currency?.uppercase(Locale.ROOT) != "JOD"
+    }
 
     private suspend fun resolveDefaultCashAccountId(): Long? = accountDao.firstId()
 
@@ -250,12 +337,13 @@ class TransactionRepository @Inject constructor(
         chosenAccountId: Long? = null,
     ): Boolean {
         val label = merchantLabel.trim()
-        if (label.isEmpty() || amountMilliJod <= 0L) return false
+        if (label.isEmpty() || amountMilliJod !in 1L..JodMoney.MAX_ENTRY_MILLI_JOD) return false
         val cycle = cycleDao.getById(cycleId) ?: return false
         val norm = MerchantNormalizer.normalizedMerchant(label)
         val token = MerchantNormalizer.merchantToken(label)
         val categoryId = chosenCategoryId?.takeIf { it > 0L }
-        val accountId = chosenAccountId?.takeIf { it > 0L } ?: resolveDefaultCashAccountId()
+        val accountId = if (!accountsEnabled) null else
+            chosenAccountId?.takeIf { it > 0L } ?: resolveDefaultCashAccountId()
         val todayEpoch = LocalDate.now(zone).toEpochDay()
         val dateEpochDay = todayEpoch.coerceIn(cycle.startEpochDay, cycle.endEpochDay)
         val now = System.currentTimeMillis()
@@ -316,7 +404,10 @@ class TransactionRepository @Inject constructor(
                 updatedAtEpochMillis = now,
             ),
         )
-        if (createRule) {
+        // The catch-all token stands for "no usable name"; a rule or back-apply keyed on it would
+        // sweep up unrelated merchants.
+        val tokenIsSpecific = token != MerchantNormalizer.UNKNOWN_TOKEN
+        if (createRule && tokenIsSpecific) {
             ruleDao.insertReplace(
                 RuleEntity(
                     merchantToken = token,
@@ -326,7 +417,7 @@ class TransactionRepository @Inject constructor(
                 ),
             )
         }
-        if (backApplyUncategorizedSameCycle) {
+        if (backApplyUncategorizedSameCycle && tokenIsSpecific) {
             val cycle = cycleDao.getByEpochDay(t.dateEpochDay)
             if (cycle != null) {
                 transactionDao.backApplyCategoryForToken(

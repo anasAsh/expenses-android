@@ -11,7 +11,7 @@ import com.anasexpenses.budget.domain.category.DefaultCategorySeeds
 object MerchantRuleSeeds {
 
     /** Excluded from backup-derived seeding (catch-all; too broad for auto-routing). */
-    const val UNKNOWN_TOKEN = "unknown"
+    const val UNKNOWN_TOKEN = MerchantNormalizer.UNKNOWN_TOKEN
 
     /**
      * Pairs of `(merchant_token, default_category_name)` where [default_category_name] is a

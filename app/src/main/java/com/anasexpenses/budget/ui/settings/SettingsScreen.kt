@@ -49,6 +49,7 @@ fun SettingsScreen(
     val manualRows by viewModel.manualTransactionRows.collectAsStateWithLifecycle()
     val dailyBackupTreeUri by viewModel.dailyBackupTreeUri.collectAsStateWithLifecycle()
     val activeCycle by viewModel.activeCycle.collectAsStateWithLifecycle()
+    val capturedNotifications by viewModel.capturedNotifications.collectAsStateWithLifecycle()
     var startCycleOpen by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var pasteBody by remember { mutableStateOf("") }
@@ -267,6 +268,14 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+        }
+
+        Box(modifier = Modifier.padding(horizontal = s.lg)) {
+            NotificationCaptureCard(
+                captured = capturedNotifications,
+                onRefresh = viewModel::refreshCapturedNotifications,
+                onClear = viewModel::clearCapturedNotifications,
+            )
         }
 
         status?.let {

@@ -9,6 +9,7 @@ import com.anasexpenses.budget.data.local.entity.AlertThresholdType
 import com.anasexpenses.budget.data.local.entity.CycleEntity
 import com.anasexpenses.budget.domain.alerts.PredictiveEvaluator
 import com.anasexpenses.budget.domain.alerts.SmallCategoryGate
+import com.anasexpenses.budget.domain.money.formatJodFromMilli
 import com.anasexpenses.budget.notifications.BudgetNotificationHelper
 import java.time.LocalDate
 import javax.inject.Inject
@@ -64,7 +65,7 @@ class BudgetAlertCoordinator @Inject constructor(
                         sentAtEpochMillis = System.currentTimeMillis(),
                     ),
                 )
-                val body = "${c.name}: spent ${spent / 1000.0} / ${target / 1000.0} JOD"
+                val body = "${c.name}: spent ${formatJodFromMilli(spent)} / ${formatJodFromMilli(target)} JOD"
                 val notifId = stableNotifId(c.id, cycle.id, type)
                 pendingAlerts.add(Triple(notifId, tierTitle, body))
             }

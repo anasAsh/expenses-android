@@ -18,7 +18,10 @@ class DatabaseExportHelper @Inject constructor(
 
     /** Flush WAL then copy the main SQLite file bytes to [sink]. */
     fun checkpointAndCopyTo(sink: java.io.OutputStream) {
-        database.openHelper.writableDatabase.query(SimpleSQLiteQuery("PRAGMA wal_checkpoint(FULL)"))
+        // The pragma only runs once its cursor is stepped; an unread query never checkpoints.
+        database.openHelper.writableDatabase
+            .query(SimpleSQLiteQuery("PRAGMA wal_checkpoint(FULL)"))
+            .use { it.moveToFirst() }
         val dbFile = context.getDatabasePath("budget.db")
         FileInputStream(dbFile).use { input ->
             input.copyTo(sink)

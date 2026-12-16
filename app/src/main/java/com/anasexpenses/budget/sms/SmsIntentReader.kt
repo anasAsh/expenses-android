@@ -2,6 +2,9 @@ package com.anasexpenses.budget.sms
 
 import android.content.Intent
 import android.provider.Telephony
+import com.anasexpenses.budget.data.IncomingSms
+import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 
 object SmsIntentReader {
     /**
@@ -16,5 +19,16 @@ object SmsIntentReader {
         if (messages.isEmpty()) return emptyList()
         val body = messages.joinToString(separator = "") { it?.messageBody.orEmpty() }.trim()
         return if (body.isNotEmpty()) listOf(body) else emptyList()
+    }
+
+    /**
+     * [bodiesFrom] plus the service-centre timestamp of the first part. A timestamp more than a
+     * day away from now is treated as a misconfigured SMSC and dropped (ingest falls back to now).
+     */
+    fun messagesFrom(intent: Intent, nowMillis: Long = System.currentTimeMillis()): List<IncomingSms> {
+        val sentAt = Telephony.Sms.Intents.getMessagesFromIntent(intent)
+            ?.firstOrNull()?.timestampMillis
+            ?.takeIf { it > 0L && abs(nowMillis - it) < TimeUnit.DAYS.toMillis(1) }
+        return bodiesFrom(intent).map { IncomingSms(it, sentAt) }
     }
 }

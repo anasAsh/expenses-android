@@ -44,6 +44,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -238,8 +239,10 @@ fun TransactionsScreen(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(s.sm),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                        horizontal = s.lg,
-                        vertical = s.sm,
+                        start = s.lg,
+                        end = s.lg,
+                        top = s.sm,
+                        bottom = 88.dp,
                     ),
                 ) {
                     grouped.forEach { (day, txns) ->

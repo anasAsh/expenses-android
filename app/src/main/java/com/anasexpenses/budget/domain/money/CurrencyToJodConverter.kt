@@ -23,6 +23,15 @@ object CurrencyToJodConverter {
         "OMR" to BigDecimal("1.840"),
     )
 
+    private val foreignCodePattern: Regex =
+        ratesToJodPerUnit.keys.filter { it != "JOD" }
+            .joinToString(separator = "|", prefix = "\\b(?:", postfix = ")\\b")
+            .toRegex(RegexOption.IGNORE_CASE)
+
+    /** True when [rawSms] names one of the supported non-JOD currency codes. */
+    fun mentionsForeignCurrency(rawSms: String?): Boolean =
+        rawSms != null && foreignCodePattern.containsMatchIn(rawSms)
+
     fun toMilliJod(amountMilliInSourceCurrency: Long, sourceCurrency: String): Long? {
         val code = sourceCurrency.trim().uppercase(Locale.ROOT)
         val rate = ratesToJodPerUnit[code] ?: return null

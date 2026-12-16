@@ -21,7 +21,8 @@ import org.junit.Test
  */
 class TransactionRepositoryTest : BaseRepoTest() {
 
-    private fun repo(): TransactionRepository =
+    /** Accounts are on by default here so the account-routing tests keep covering that mode. */
+    private fun repo(accountsEnabled: Boolean = true): TransactionRepository =
         TransactionRepository(
             transactionDao = db.transactionDao(),
             cycleDao = db.cycleDao(),
@@ -32,7 +33,7 @@ class TransactionRepositoryTest : BaseRepoTest() {
             accountIdentifierDao = db.accountIdentifierDao(),
             alertCoordinator = alertCoordinator,
             appMetricsRepository = metrics,
-        )
+        ).also { it.accountsEnabled = accountsEnabled }
 
     /** April 4, 2026 covers the SMS date in fixtures. */
     private suspend fun aprilCycleId(): Long = db.cycleDao().insert(
@@ -806,5 +807,209 @@ class TransactionRepositoryTest : BaseRepoTest() {
         )
         val r = repo()
         assertEquals(1, r.observeNeedsReviewCount().first())
+    }
+
+    // -------------------------------------------------------------------------------------
+    // accounts disabled
+    // -------------------------------------------------------------------------------------
+
+    @Test
+    fun ingestSmsBodies_accountsDisabled_unlinkedCardIsNotHeldForReview() = runTest {
+        aprilCycleId()
+        val bankId = db.accountDao().insert(Builders.account(name = "Bank"))
+        db.accountIdentifierDao().insertReplace(Builders.accountIdentifier(accountId = bankId, identifier = "1234"))
+        val r = repo(accountsEnabled = false)
+
+        r.ingestSmsBodies(
+            listOf("A Trx using Card XXXX1234 from Talabat for JOD 12.410 on 04-Apr-2026 at 13:52"),
+        )
+
+        val row = rowsInAprilCycle().single()
+        assertNull(row.accountId)
+        assertEquals(TxStatus.AUTO, row.status)
+    }
+
+    @Test
+    fun ingestSmsBodies_accountsDisabled_withdrawalIsOrdinarySpend() = runTest {
+        val cycleId = aprilCycleId()
+        db.accountDao().insert(Builders.account(name = "Wallet"))
+        val cat = db.categoryDao().insert(Builders.category(cycleId = cycleId, name = "Cash"))
+        db.ruleDao().insertReplace(Builders.rule(merchantToken = "atm", categoryId = cat))
+        val r = repo(accountsEnabled = false)
+
+        r.ingestSmsBodies(
+            listOf(
+                "تم قيد حركة سحب بمبلغ 100.000 JOD من حسابكم 12345*9999 لدى ATM بتاريخ 04/04/2026 الساعة 15:30",
+            ),
+        )
+
+        val row = rowsInAprilCycle().single()
+        assertNull(row.accountId)
+        assertNull(row.transferAccountId)
+        assertEquals(cat, row.categoryId)
+    }
+
+    @Test
+    fun insertManualEntry_accountsDisabled_leavesAccountNull() = runTest {
+        val cycleId = aprilCycleId()
+        db.accountDao().insert(Builders.account(name = "Wallet"))
+        val r = repo(accountsEnabled = false)
+
+        assertTrue(r.insertManualEntry("Coffee", 3_000L, null, cycleId, chosenAccountId = 1L))
+
+        assertNull(rowsInAprilCycle().single().accountId)
+    }
+
+    @Test
+    fun insertManualEntry_amountAboveCeiling_returnsFalse() = runTest {
+        val cycleId = aprilCycleId()
+        val r = repo()
+
+        assertFalse(r.insertManualEntry("Typo", 99_999_999_999_000L, null, cycleId))
+
+        assertTrue(rowsInAprilCycle().isEmpty())
+    }
+
+    // -------------------------------------------------------------------------------------
+    // SMS without a timestamp in the body
+    // -------------------------------------------------------------------------------------
+
+    @Test
+    fun ingestSms_clickSmsWithoutDate_usesReceivedTimeAndDedupsOnReimport() = runTest {
+        aprilCycleId()
+        val zone = java.time.ZoneId.systemDefault()
+        val receivedAt = java.time.LocalDateTime.of(2026, 4, 4, 13, 52).atZone(zone).toInstant().toEpochMilli()
+        val sms = IncomingSms("تم قيد دفعة كليك بمبلغ 25.000 JOD من حساب 12345*5678", receivedAt)
+        val r = repo(accountsEnabled = false)
+
+        r.ingestSms(listOf(sms))
+        // Inbox import of the same message, any amount of wall-clock time later.
+        r.ingestSms(listOf(sms))
+
+        val row = rowsInAprilCycle().single()
+        assertEquals(Builders.epochDay(2026, 4, 4), row.dateEpochDay)
+        assertEquals(13 * 3600 + 52 * 60, row.timeSecondOfDay)
+    }
+
+    // -------------------------------------------------------------------------------------
+    // catch-all merchant token
+    // -------------------------------------------------------------------------------------
+
+    @Test
+    fun ingestSmsBodies_arabicMerchants_doNotShareOneRule() = runTest {
+        val cycleId = aprilCycleId()
+        val transfers = db.categoryDao().insert(Builders.category(cycleId = cycleId, name = "Transfers"))
+        val id = db.transactionDao().insert(
+            Builders.transaction(merchant = "كليك", dateEpochDay = Builders.epochDay(2026, 4, 3)),
+        )
+        val r = repo(accountsEnabled = false)
+        r.assignCategoryAndOptionalRule(id, transfers, createRule = true, backApplyUncategorizedSameCycle = false)
+
+        r.ingestSmsBodies(
+            listOf("A Trx using Card XXXX1234 from مطعم هاشم for JOD 3.000 on 04-Apr-2026 at 16:30"),
+        )
+
+        val restaurant = rowsInAprilCycle().single { it.merchant == "مطعم هاشم" }
+        assertNull(restaurant.categoryId)
+    }
+
+    @Test
+    fun assignCategoryAndOptionalRule_unknownToken_createsNoRuleAndSkipsBackApply() = runTest {
+        val cycleId = aprilCycleId()
+        val cat = db.categoryDao().insert(Builders.category(cycleId = cycleId, name = "Misc"))
+        val day = Builders.epochDay(2026, 4, 4)
+        val id = db.transactionDao().insert(
+            Builders.transaction(merchant = "***", dateEpochDay = day, timeSecondOfDay = 100),
+        )
+        val otherId = db.transactionDao().insert(
+            Builders.transaction(merchant = "---", dateEpochDay = day, timeSecondOfDay = 200),
+        )
+        val r = repo()
+
+        r.assignCategoryAndOptionalRule(id, cat, createRule = true, backApplyUncategorizedSameCycle = true)
+
+        assertEquals(cat, db.transactionDao().getById(id)!!.categoryId)
+        assertNull(db.ruleDao().getByMerchantToken("unknown"))
+        assertNull(db.transactionDao().getById(otherId)!!.categoryId)
+    }
+
+    // -------------------------------------------------------------------------------------
+    // runStartupMaintenance
+    // -------------------------------------------------------------------------------------
+
+    @Test
+    fun runStartupMaintenance_repairsUnknownTokensAndDropsCatchAllRule() = runTest {
+        val cycleId = aprilCycleId()
+        val cat = db.categoryDao().insert(Builders.category(cycleId = cycleId, name = "Transfers"))
+        val id = db.transactionDao().insert(
+            Builders.transaction(merchant = "كليك").copy(normalizedMerchantToken = "unknown"),
+        )
+        db.ruleDao().insertReplace(Builders.rule(merchantToken = "unknown", categoryId = cat))
+
+        repo(accountsEnabled = false).runStartupMaintenance()
+
+        assertEquals("كليك", db.transactionDao().getById(id)!!.normalizedMerchantToken)
+        assertNull(db.ruleDao().getByMerchantToken("unknown"))
+    }
+
+    @Test
+    fun runStartupMaintenance_accountsDisabled_releasesRowsHeldOnlyForAccountReasons() = runTest {
+        aprilCycleId()
+        val dao = db.transactionDao()
+        val jod = "A Trx using Card XXXX1234 from Talabat for JOD 12.410 on 04-Apr-2026 at 13:52"
+        val usd = "A Trx using Card XXXX1234 from Amazon for USD 100.000 on 04-Apr-2026 at 10:00"
+        val heldForAccount = dao.insert(
+            Builders.transaction(merchant = "Talabat", status = TxStatus.NEEDS_REVIEW, rawSms = jod, timeSecondOfDay = 1),
+        )
+        val foreign = dao.insert(
+            Builders.transaction(merchant = "Amazon", status = TxStatus.NEEDS_REVIEW, rawSms = usd, timeSecondOfDay = 2),
+        )
+        val bankId = db.accountDao().insert(Builders.account(name = "Bank"))
+        val linkedLater = dao.insert(
+            Builders.transaction(
+                merchant = "Zara",
+                status = TxStatus.NEEDS_REVIEW,
+                rawSms = jod,
+                accountId = bankId,
+                timeSecondOfDay = 5,
+            ),
+        )
+        val lowConfidence = dao.insert(
+            Builders.transaction(
+                merchant = "كليك",
+                status = TxStatus.NEEDS_REVIEW,
+                confidence = 0.82f,
+                rawSms = "تم قيد دفعة كليك بمبلغ 25.000 JOD من حساب 12345*5678",
+                timeSecondOfDay = 3,
+            ),
+        )
+        val manual = dao.insert(
+            Builders.transaction(
+                merchant = "Coffee",
+                source = TxSource.MANUAL,
+                status = TxStatus.NEEDS_REVIEW,
+                rawSms = null,
+                cardLast4 = null,
+                timeSecondOfDay = 4,
+            ),
+        )
+
+        repo(accountsEnabled = false).runStartupMaintenance()
+
+        assertEquals(TxStatus.AUTO, dao.getById(heldForAccount)!!.status)
+        assertEquals(TxStatus.AUTO, dao.getById(linkedLater)!!.status)
+        assertEquals(TxStatus.NEEDS_REVIEW, dao.getById(foreign)!!.status)
+        assertEquals(TxStatus.NEEDS_REVIEW, dao.getById(lowConfidence)!!.status)
+        assertEquals(TxStatus.MANUAL, dao.getById(manual)!!.status)
+    }
+
+    @Test
+    fun runStartupMaintenance_accountsEnabled_holdsRowsWithoutAccount() = runTest {
+        aprilCycleId()
+        val id = db.transactionDao().insert(Builders.transaction(status = TxStatus.AUTO))
+
+        repo(accountsEnabled = true).runStartupMaintenance()
+
+        assertEquals(TxStatus.NEEDS_REVIEW, db.transactionDao().getById(id)!!.status)
     }
 }

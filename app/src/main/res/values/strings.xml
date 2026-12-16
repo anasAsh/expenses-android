@@ -179,6 +179,7 @@
     <string name="needs_review_badge">Review</string>
     <string name="needs_review_reason_low_confidence">Couldn\'t read clearly — verify amount and merchant.</string>
     <string name="needs_review_reason_currency">Converted from a foreign currency — verify amount.</string>
+    <string name="needs_review_reason_ambiguous">This merchant has been filed under different categories — pick one.</string>
     <string name="transaction_needs_category">Needs category</string>
     <string name="transaction_unassigned">Unassigned</string>
     <string name="rule_create_future">Remember category for this merchant</string>
@@ -231,6 +232,14 @@
     <string name="settings_privacy_policy">Privacy policy (browser)</string>
     <string name="settings_cloud_planned">Choose Google Drive in the file picker to save a cloud backup.</string>
     <string name="settings_debug_paste_sms">Debug: parse pasted SMS</string>
+    <string name="settings_capture_title">Debug: Talabat notification capture</string>
+    <string name="settings_capture_service_label">Talabat order notifications</string>
+    <string name="settings_capture_on">Notification access is on. Talabat notifications are saved on this phone only.</string>
+    <string name="settings_capture_off">Notification access is off, so nothing is being captured.</string>
+    <string name="settings_capture_grant">Grant notification access</string>
+    <string name="settings_capture_count">Captured: %1$d</string>
+    <string name="settings_capture_share">Share</string>
+    <string name="settings_capture_clear">Clear</string>
     <string name="settings_paste_sms_hint">Paste one bank SMS body</string>
     <string name="settings_parse_pasted_sms">Parse and import</string>
     <string name="settings_paste_ingested">Message processed.</string>

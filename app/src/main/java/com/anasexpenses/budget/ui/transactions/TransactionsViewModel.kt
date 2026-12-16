@@ -13,6 +13,7 @@ import com.anasexpenses.budget.data.local.entity.CycleEntity
 import com.anasexpenses.budget.data.local.entity.TransactionEntity
 import com.anasexpenses.budget.data.local.entity.TxStatus
 import com.anasexpenses.budget.data.preferences.UserPreferencesRepository
+import com.anasexpenses.budget.domain.FeatureFlags
 import com.anasexpenses.budget.domain.money.JodMoney
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
@@ -86,7 +87,7 @@ class TransactionsViewModel @Inject constructor(
 
     /** All accounts (global, not cycle-scoped). Used to render account names on rows. */
     val accounts: StateFlow<List<AccountEntity>> =
-        accountRepository.observeAccounts()
+        (if (FeatureFlags.ACCOUNTS_ENABLED) accountRepository.observeAccounts() else flowOf(emptyList()))
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val categoriesRaw: StateFlow<List<CategoryEntity>> =

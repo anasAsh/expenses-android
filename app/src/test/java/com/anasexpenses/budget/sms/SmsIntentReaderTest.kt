@@ -3,6 +3,7 @@ package com.anasexpenses.budget.sms
 import android.content.Intent
 import android.provider.Telephony
 import android.telephony.SmsMessage
+import com.anasexpenses.budget.data.IncomingSms
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -41,6 +42,7 @@ class SmsIntentReaderTest {
     private fun smsMessageWithBody(body: String?): SmsMessage {
         val msg = mockk<SmsMessage>()
         every { msg.messageBody } returns body
+        every { msg.timestampMillis } returns SENT_AT
         return msg
     }
 
@@ -60,6 +62,24 @@ class SmsIntentReaderTest {
             every { SmsMessage.createFromPdu(pdus[i] as ByteArray, "3gpp") } returns msg
         }
         return intent
+    }
+
+    @Test
+    fun messagesFrom_carriesFirstPartTimestamp() {
+        val intent = intentWithBodies("part one ", "part two")
+
+        val result = SmsIntentReader.messagesFrom(intent, nowMillis = SENT_AT + 5_000L)
+
+        assertEquals(listOf(IncomingSms("part one part two", SENT_AT)), result)
+    }
+
+    @Test
+    fun messagesFrom_timestampFarFromNow_isDropped() {
+        val intent = intentWithBodies("body")
+
+        val result = SmsIntentReader.messagesFrom(intent, nowMillis = SENT_AT + 3 * 24 * 3_600_000L)
+
+        assertEquals(listOf(IncomingSms("body", null)), result)
     }
 
     @Test
@@ -124,5 +144,9 @@ class SmsIntentReaderTest {
         val result = SmsIntentReader.bodiesFrom(intent)
 
         assertTrue(result.isEmpty())
+    }
+
+    private companion object {
+        const val SENT_AT = 1_775_299_920_000L
     }
 }

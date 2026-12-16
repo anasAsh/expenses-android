@@ -84,6 +84,7 @@ class CategoriesViewModel @Inject constructor(
         name: String,
         targetText: String,
         excludedFromSpend: Boolean,
+        onDuplicateName: () -> Unit = {},
         onResult: (Boolean) -> Unit,
     ) {
         val n = name.trim()
@@ -94,6 +95,7 @@ class CategoriesViewModel @Inject constructor(
         if (milli <= 0L) { onResult(false); return }
         viewModelScope.launch {
             val cycleId = selectedCycle.value?.id ?: run { onResult(false); return@launch }
+            if (categoryRepository.categoryNameExists(cycleId, n)) { onDuplicateName(); return@launch }
             categoryRepository.addCategory(cycleId, n, milli, excludedFromSpend)
             onResult(true)
         }

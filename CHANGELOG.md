@@ -4,6 +4,26 @@ All notable changes to the app are tracked here. Format loosely follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+- **Talabat notification capture (debug).** With notification access granted, the app saves the title and text of Talabat app notifications to a capped on-device file and lists them under Settings, to find out whether order notifications name the store. Nothing else is read and nothing leaves the phone.
+
+### Changed
+- **Accounts are switched off** behind `FeatureFlags.ACCOUNTS_ENABLED`. The Accounts tab, the account field on transactions and card linking are hidden; the tables and existing data are untouched. SMS rows are no longer held in needs-review because their card isn't linked, and rows that were held only for that reason are released on the next launch. ATM withdrawal SMS are ingested as ordinary spend instead of a transfer to Cash.
+- **Starting a new cycle copies the previous cycle's categories** into it, so the new cycle no longer opens with no budget.
+- Budget alert text uses the same three-decimal amounts as the rest of the app.
+
+### Fixed
+- **Tapping a budget notification crashed the app.** Deep links are now handled once the navigation graph exists, for cold starts, a running app, and a process restored from the background.
+- **Database export and the daily backup could miss recent transactions.** The WAL checkpoint before the copy never actually ran.
+- **All Arabic merchant names shared one category rule.** Names without Latin letters now get their own token; existing rows are re-tokenised on launch and the catch-all `unknown` rule is removed and can no longer be created.
+- **Inbox import duplicated and misdated Click payments.** SMS with no timestamp in the body are now dated from the message's own sent time, both live and on import.
+- Needs-review rows showed "Converted from a foreign currency" for JOD transactions.
+- "Unassigned spend" on Home counted transfers; the "Where it goes" donut included categories excluded from spend.
+- Two categories with the same name could be created from the Add category dialog.
+- Amounts above 1,000,000 JOD are rejected on manual entry and edit.
+- Blank band at the top of every tab (system-bar inset applied twice); the last list row could not scroll clear of the add button.
+- The first-launch tip appeared behind the notification permission prompt and timed out unseen; it now waits and sits above the add button.
+
 ## [0.3.0] — 2026-06-04
 
 ### Added

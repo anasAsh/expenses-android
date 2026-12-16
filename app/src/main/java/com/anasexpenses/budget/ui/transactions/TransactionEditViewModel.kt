@@ -12,6 +12,7 @@ import com.anasexpenses.budget.data.local.entity.CategoryEntity
 import com.anasexpenses.budget.data.local.entity.TransactionEntity
 import com.anasexpenses.budget.data.local.entity.TxStatus
 import com.anasexpenses.budget.data.local.entity.TxSource
+import com.anasexpenses.budget.domain.FeatureFlags
 import com.anasexpenses.budget.domain.PrdConstants
 import com.anasexpenses.budget.domain.dedup.DedupHash
 import com.anasexpenses.budget.domain.merchant.MerchantNormalizer
@@ -49,7 +50,8 @@ class TransactionEditViewModel @Inject constructor(
         emit(transactionRepository.getTransaction(transactionId))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val accounts: StateFlow<List<AccountEntity>> = accountRepository.observeAccounts()
+    val accounts: StateFlow<List<AccountEntity>> =
+        (if (FeatureFlags.ACCOUNTS_ENABLED) accountRepository.observeAccounts() else flowOf(emptyList()))
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val backApplyCandidateCount: StateFlow<Int> = transaction
@@ -126,7 +128,7 @@ class TransactionEditViewModel @Inject constructor(
             onResult(false)
             return
         }
-        if (milli <= 0L) {
+        if (milli !in 1L..JodMoney.MAX_ENTRY_MILLI_JOD) {
             onResult(false)
             return
         }

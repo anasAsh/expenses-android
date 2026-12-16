@@ -78,6 +78,10 @@ class CategoryRepository @Inject constructor(
         }
     }
 
+    /** True when [cycleId] already has a category called [name] (ignoring case and edge spaces). */
+    suspend fun categoryNameExists(cycleId: Long, name: String): Boolean =
+        categoryDao.getByCycle(cycleId).any { it.name.trim().equals(name.trim(), ignoreCase = true) }
+
     suspend fun addCategory(
         cycleId: Long,
         name: String,

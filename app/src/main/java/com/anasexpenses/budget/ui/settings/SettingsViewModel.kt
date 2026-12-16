@@ -5,22 +5,29 @@ import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.anasexpenses.budget.data.CategoryRepository
 import com.anasexpenses.budget.data.CycleRepository
 import com.anasexpenses.budget.data.TransactionRepository
 import com.anasexpenses.budget.data.local.entity.CycleEntity
 import com.anasexpenses.budget.data.preferences.UserPreferencesRepository
 import com.anasexpenses.budget.data.metrics.AppMetricsRepository
 import com.anasexpenses.budget.data.export.DatabaseExportHelper
+import com.anasexpenses.budget.di.IoDispatcher
+import com.anasexpenses.budget.notifications.capture.CapturedNotification
+import com.anasexpenses.budget.notifications.capture.CapturedNotificationStore
 import com.anasexpenses.budget.sms.SmsInboxBackfill
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
@@ -28,8 +35,11 @@ class SettingsViewModel @Inject constructor(
     private val databaseExportHelper: DatabaseExportHelper,
     private val transactionRepository: TransactionRepository,
     private val cycleRepository: CycleRepository,
+    private val categoryRepository: CategoryRepository,
     private val smsInboxBackfill: SmsInboxBackfill,
     private val userPreferencesRepository: UserPreferencesRepository,
+    private val capturedNotificationStore: CapturedNotificationStore,
+    @IoDispatcher private val io: CoroutineDispatcher,
     appMetricsRepository: AppMetricsRepository,
 ) : ViewModel() {
 
@@ -42,11 +52,14 @@ class SettingsViewModel @Inject constructor(
 
     fun startNewCycle(start: LocalDate, end: LocalDate, onDone: (Boolean) -> Unit) {
         viewModelScope.launch {
-            val ok = runCatching { cycleRepository.startNewCycle(start, end) }.isSuccess
-            if (ok) {
+            val newCycleId = runCatching { cycleRepository.startNewCycle(start, end) }.getOrNull()
+            if (newCycleId != null) {
+                // Carry the budget over so the new cycle doesn't open with no categories and
+                // every transaction inside it orphaned from the totals.
+                runCatching { categoryRepository.copyCategoriesFromPreviousCycle(newCycleId) }
                 cycleRepository.getCurrent()?.let { userPreferencesRepository.setSelectedCycleId(it.id) }
             }
-            onDone(ok)
+            onDone(newCycleId != null)
         }
     }
 
@@ -114,9 +127,27 @@ class SettingsViewModel @Inject constructor(
 
     fun runInboxBackfill(onDone: (Int) -> Unit) {
         viewModelScope.launch {
-            val bodies = smsInboxBackfill.collectRecentBankBodies()
-            transactionRepository.ingestSmsBodies(bodies)
-            onDone(bodies.size)
+            val messages = smsInboxBackfill.collectRecentBankSms()
+            transactionRepository.ingestSms(messages)
+            onDone(messages.size)
+        }
+    }
+
+    private val _capturedNotifications = MutableStateFlow<List<CapturedNotification>>(emptyList())
+
+    /** Talabat notifications captured so far, oldest first. Call [refreshCapturedNotifications] to reload. */
+    val capturedNotifications: StateFlow<List<CapturedNotification>> = _capturedNotifications
+
+    fun refreshCapturedNotifications() {
+        viewModelScope.launch {
+            _capturedNotifications.value = withContext(io) { capturedNotificationStore.readAll() }
+        }
+    }
+
+    fun clearCapturedNotifications() {
+        viewModelScope.launch {
+            withContext(io) { capturedNotificationStore.clear() }
+            _capturedNotifications.value = emptyList()
         }
     }
 

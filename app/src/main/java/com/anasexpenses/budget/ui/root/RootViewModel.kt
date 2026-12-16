@@ -25,7 +25,7 @@ class RootViewModel @Inject constructor(
 ) : ViewModel() {
 
     init {
-        viewModelScope.launch { transactionRepository.backfillNullAccountToNeedsReview() }
+        viewModelScope.launch { transactionRepository.runStartupMaintenance() }
     }
 
     val uiState: StateFlow<RootUiState> = prefs.onboardingComplete

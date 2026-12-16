@@ -32,6 +32,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -73,6 +74,7 @@ fun CategoriesScreen(
     var targetText by remember { mutableStateOf("") }
     var excluded by remember { mutableStateOf(false) }
     var targetError by remember { mutableStateOf(false) }
+    var duplicateNameError by remember { mutableStateOf(false) }
     var copyConfirmOpen by remember { mutableStateOf(false) }
     var deleteCategoryRow by remember { mutableStateOf<CategorySpendRow?>(null) }
 
@@ -133,7 +135,7 @@ fun CategoriesScreen(
                 .padding(padding)
                 .padding(horizontal = s.lg),
             verticalArrangement = Arrangement.spacedBy(s.md),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = s.md),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(top = s.md, bottom = 88.dp),
         ) {
             item("header") {
                 Row(
@@ -250,9 +252,13 @@ fun CategoriesScreen(
                 ) {
                     OutlinedTextField(
                         value = categoryName,
-                        onValueChange = { categoryName = it },
+                        onValueChange = { categoryName = it; duplicateNameError = false },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text(stringResource(R.string.category_name_label)) },
+                        supportingText = if (duplicateNameError) {
+                            { Text(stringResource(R.string.category_duplicate_name)) }
+                        } else null,
+                        isError = duplicateNameError,
                         singleLine = true,
                     )
                     OutlinedTextField(
@@ -282,7 +288,12 @@ fun CategoriesScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        viewModel.addCategory(categoryName, targetText, excluded) { ok ->
+                        viewModel.addCategory(
+                            categoryName,
+                            targetText,
+                            excluded,
+                            onDuplicateName = { duplicateNameError = true },
+                        ) { ok ->
                             if (ok) {
                                 addOpen = false
                                 categoryName = ""

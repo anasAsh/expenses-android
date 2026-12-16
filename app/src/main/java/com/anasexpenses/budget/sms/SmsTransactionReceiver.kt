@@ -31,10 +31,10 @@ class SmsTransactionReceiver : BroadcastReceiver() {
 
         val pendingResult = goAsync()
         // No body pre-filter: paste/debug paths don't use ArabBankSmsFilter; live SMS wording varies.
-        val bodies = SmsIntentReader.bodiesFrom(intent)
+        val messages = SmsIntentReader.messagesFrom(intent)
         scope.launch(io) {
             try {
-                repository.ingestSmsBodies(bodies)
+                repository.ingestSms(messages)
             } catch (e: Exception) {
                 BudgetLog.v { "sms ingest failed: ${e.javaClass.simpleName}" }
             } finally {
