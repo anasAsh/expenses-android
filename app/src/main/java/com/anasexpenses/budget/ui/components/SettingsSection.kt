@@ -1,7 +1,9 @@
 package com.anasexpenses.budget.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.anasexpenses.budget.ui.theme.LocalSpacing
@@ -48,6 +51,7 @@ fun SettingsSection(
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surface,
             ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         ) {
             Column(modifier = Modifier.padding(vertical = s.xs)) {
                 content()
@@ -87,23 +91,30 @@ fun SettingsRow(
         horizontalArrangement = Arrangement.spacedBy(s.md),
     ) {
         if (leadingIcon != null) {
-            Icon(
-                imageVector = leadingIcon,
-                contentDescription = leadingIconContentDescription,
-                tint = textColor,
-                modifier = Modifier.size(24.dp),
-            )
+            val cs = MaterialTheme.colorScheme
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(if (destructive) cs.errorContainer else cs.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = leadingIconContentDescription,
+                    tint = if (destructive) cs.error else cs.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
         Text(
             text = label,
             style = MaterialTheme.typography.bodyLarge,
             color = textColor,
-            modifier = Modifier.padding(end = s.sm),
+            modifier = Modifier.weight(1f),
         )
-        // Spacer to push trailing content to the end.
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
+            horizontalArrangement = Arrangement.spacedBy(s.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (value != null) {

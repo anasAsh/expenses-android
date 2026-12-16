@@ -792,6 +792,14 @@ Apply this list at the end of every phase's PR review:
 
 ## Post-implementation notes
 
+> **2026-12-16 refresh.** The look described above was restyled on `feat/ui-refresh`; where this
+> document and the code disagree, the code is current. Differences from the original system:
+> no bundled fonts (device sans via `AppSans`, tabular figures through the `tnum` feature rather
+> than Plex Mono); a brighter `PetrolBlue700` and explicit `surfaceContainer*` roles; per-category
+> accents (`categoryAccentFor`); 20-dp cards, 14-dp buttons, 28-dp sheet corners; Home's bento
+> tiles, `Sparkline` and `Donut` replaced by a hero summary with a progress bar, a needs-review
+> banner and a segmented breakdown; transactions grouped per day in `TransactionDayCard`.
+
 > Implemented: 2026-05-24 (single session, all 6 phases shipped)
 
 The 6-phase plan in `~/.claude/plans/abundant-soaring-pudding.md` was executed end-to-end. Every phase compiled, ran clean unit tests, and was verified on a `Medium_Phone` emulator (API 37). Highlights and deviations:

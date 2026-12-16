@@ -65,6 +65,8 @@ fun AccountsScreen(
         modifier = modifier.fillMaxSize(),
         floatingActionButton = {
             ExtendedFloatingActionButton(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
                 expanded = fabExtended,
                 onClick = onAddAccount,
                 icon = { Icon(Icons.Default.Add, contentDescription = stringResource(R.string.account_add_title)) },

@@ -50,7 +50,6 @@
     <!-- Icon-only a11y labels (used as contentDescription for decorative-looking icons). -->
     <string name="icon_back">Back</string>
     <string name="icon_close">Close</string>
-    <string name="icon_more">More options</string>
     <string name="icon_search">Search</string>
     <string name="icon_filter">Filter</string>
     <string name="icon_edit">Edit</string>
@@ -60,6 +59,11 @@
     <!-- Home bento tiles (Phase 2) -->
     <string name="home_summary_tile_title">Spent this cycle</string>
     <string name="home_summary_on_pace">On pace</string>
+    <string name="home_summary_of_target">of %1$s JOD</string>
+    <string name="home_summary_left">%1$s JOD left</string>
+    <string name="home_summary_over">%1$s JOD over budget</string>
+    <string name="home_summary_day_of">Day %1$d of %2$d</string>
+    <string name="home_unassigned_label">Unassigned</string>
     <string name="home_summary_over_pace">Over pace</string>
     <string name="home_summary_chart_cd">Spent %1$.3f of %2$.3f JOD this cycle.</string>
     <string name="home_where_tile_title">Where it goes</string>
@@ -189,7 +193,7 @@
     <string name="privacy_policy_url">https://example.com/privacy</string>
     <string name="settings_title">Settings</string>
     <string name="settings_active_cycle_title">Active cycle</string>
-    <string name="settings_active_cycle_range">%1$s → %2$s</string>
+    <string name="settings_active_cycle_range">%1$s – %2$s</string>
     <string name="settings_active_cycle_none">No cycle yet — start one to track this period.</string>
     <string name="cycle_start_new_title">Start a new cycle</string>
     <string name="cycle_start_new_body">Pick when this cycle should end. The current cycle (if any) will close today.</string>
@@ -251,7 +255,7 @@
     <string name="transaction_edit_merchant">Merchant / description</string>
     <string name="transaction_edit_amount_jod">Amount (JOD)</string>
     <string name="transaction_edit_date">Date</string>
-    <string name="transaction_edit_date_hint">Format YYYY-MM-DD</string>
+    <string name="transaction_edit_pick_date">Pick a date</string>
     <string name="transaction_edit_refund">Refund (amount counts negative in budget)</string>
     <string name="transaction_edit_dismissed">Dismiss (hide from budget)</string>
     <string name="transaction_edit_save">Save</string>

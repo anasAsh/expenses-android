@@ -50,7 +50,6 @@
     <!-- Icon-only a11y labels -->
     <string name="icon_back">رجوع</string>
     <string name="icon_close">إغلاق</string>
-    <string name="icon_more">المزيد من الخيارات</string>
     <string name="icon_search">بحث</string>
     <string name="icon_filter">تصفية</string>
     <string name="icon_edit">تعديل</string>
@@ -58,6 +57,12 @@
     <!-- Home bento tiles (Phase 2) -->
     <string name="home_summary_tile_title">المنفق هذه الدورة</string>
     <string name="home_summary_on_pace">ضمن المسار</string>
+    <string name="home_summary_of_target">من أصل %1$s دينار</string>
+    <string name="home_summary_left">المتبقي %1$s دينار</string>
+    <string name="home_summary_over">تجاوز الميزانية بمقدار %1$s دينار</string>
+    <string name="home_summary_day_of">اليوم %1$d من %2$d</string>
+    <string name="home_unassigned_label">غير مصنّف</string>
+    <string name="transaction_edit_pick_date">اختر التاريخ</string>
     <string name="home_summary_over_pace">خارج المسار</string>
     <string name="home_summary_chart_cd">صرفت %1$.3f من أصل %2$.3f دينار في هذه الدورة.</string>
     <string name="home_where_tile_title">أين يذهب</string>
@@ -153,7 +158,7 @@
     <string name="cd_navigate_up">التنقل للأعلى</string>
     <string name="settings_title">الإعدادات</string>
     <string name="settings_active_cycle_title">الدورة النشطة</string>
-    <string name="settings_active_cycle_range">%1$s ← %2$s</string>
+    <string name="settings_active_cycle_range">%1$s – %2$s</string>
     <string name="settings_active_cycle_none">لا توجد دورة بعد — ابدأ دورة لتتبع هذه الفترة.</string>
     <string name="cycle_start_new_title">ابدأ دورة جديدة</string>
     <string name="cycle_start_new_body">اختر تاريخ نهاية هذه الدورة. الدورة الحالية (إن وُجدت) ستُغلق اليوم.</string>

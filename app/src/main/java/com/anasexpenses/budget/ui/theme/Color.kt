@@ -12,9 +12,11 @@ import androidx.compose.ui.graphics.Color
 // =============================================================================
 
 // --- Petrol blue (brand / primary) ---
-val PetrolBlue700 = Color(0xFF0F4C81)
-val PetrolBlue200 = Color(0xFF7FB3E3)
-val PetrolBlue50  = Color(0xFFD6E5F4)
+// 700 is the same hue as the original #0F4C81, lifted in chroma so accents read as colour
+// rather than near-navy on the airy white/grey surfaces.
+val PetrolBlue700 = Color(0xFF145FB0)
+val PetrolBlue200 = Color(0xFF8FBFF0)
+val PetrolBlue50  = Color(0xFFDCE9FA)
 val PetrolBlueInk = Color(0xFF0B2540)
 val PetrolBlue900 = Color(0xFF163A60)
 
@@ -39,11 +41,38 @@ val Danger200 = Color(0xFFFFB4AB)
 val DangerInk = Color(0xFF690005)
 
 // --- Neutrals (light) ---
-val LightBackground   = Color(0xFFF7F8FA)
+val LightBackground   = Color(0xFFF3F5F9)
 val LightSurface      = Color(0xFFFFFFFF)
 val LightSurfaceVar   = Color(0xFFEEF1F5)
 val LightOutline      = Color(0xFFD2D7DE)
-val LightOutlineVar   = Color(0xFFE6E9EE)
+val LightOutlineVar   = Color(0xFFE9ECF1)
+
+// --- Category accents ---
+// Mid-tone hues that hold up on both white and near-black surfaces. A category keeps the same
+// accent everywhere it appears (list avatar, breakdown bar, legend) via [categoryAccentFor].
+val CategoryAccents: List<Color> = listOf(
+    Color(0xFF2F7DE1), // blue
+    Color(0xFF12A594), // teal
+    Color(0xFFE5892A), // orange
+    Color(0xFF8E5BD9), // violet
+    Color(0xFFE0527A), // rose
+    Color(0xFF3FA34D), // green
+    Color(0xFFC79A0E), // gold
+    Color(0xFF4B8FA6), // steel
+    Color(0xFF5B6CE0), // indigo
+    Color(0xFF1BA7D6), // cyan
+    Color(0xFFB0764A), // clay
+    Color(0xFFC04FB8), // magenta
+)
+val CategoryAccentNone = Color(0xFF8A97A6)
+/** The folded "Other" slice: lighter than [CategoryAccentNone] so the two greys stay apart. */
+val CategoryAccentOther = Color(0xFFC3CBD6)
+
+/** Stable accent for a category name; [CategoryAccentNone] when there is no category. */
+fun categoryAccentFor(categoryName: String?): Color {
+    if (categoryName.isNullOrBlank()) return CategoryAccentNone
+    return CategoryAccents[Math.floorMod(categoryName.trim().lowercase().hashCode(), CategoryAccents.size)]
+}
 
 // --- Neutrals (dark) ---
 val NearBlack       = Color(0xFF0E1116)
@@ -70,7 +99,7 @@ internal val LightColors: ColorScheme = lightColorScheme(
     onSecondaryContainer  = SlateInk,
     tertiary              = Amber700,
     onTertiary            = Color.White,
-    tertiaryContainer     = Color(0xFFFFE9B8),
+    tertiaryContainer     = Color(0xFFFFF1CF),
     onTertiaryContainer   = AmberInk,
     error                 = Danger700,
     onError               = Color.White,
@@ -85,6 +114,15 @@ internal val LightColors: ColorScheme = lightColorScheme(
     outline               = LightOutline,
     outlineVariant        = LightOutlineVar,
     scrim                 = Color.Black,
+    // Without these, Material 3 falls back to its baseline purple-tinted containers, which
+    // is what made cards and the nav bar look mauve.
+    surfaceContainerLowest  = Color(0xFFFFFFFF),
+    surfaceContainerLow     = Color(0xFFF8F9FB),
+    surfaceContainer        = Color(0xFFF1F3F7),
+    surfaceContainerHigh    = Color(0xFFEBEEF3),
+    surfaceContainerHighest = Color(0xFFE4E8EE),
+    surfaceBright           = Color(0xFFFFFFFF),
+    surfaceDim              = Color(0xFFDDE1E8),
 )
 
 internal val DarkColors: ColorScheme = darkColorScheme(
@@ -113,6 +151,13 @@ internal val DarkColors: ColorScheme = darkColorScheme(
     outline               = OutlineDark,
     outlineVariant        = OutlineSoft,
     scrim                 = Color.Black,
+    surfaceContainerLowest  = NearBlack,
+    surfaceContainerLow     = Color(0xFF12151B),
+    surfaceContainer        = Bento,
+    surfaceContainerHigh    = BentoLifted,
+    surfaceContainerHighest = Color(0xFF262C36),
+    surfaceBright           = Color(0xFF2A303A),
+    surfaceDim              = NearBlack,
 )
 
 // =============================================================================

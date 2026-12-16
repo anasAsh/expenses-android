@@ -1,6 +1,7 @@
 package com.anasexpenses.budget.ui.transactions
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,7 +58,7 @@ import com.anasexpenses.budget.ui.components.BudgetEmptyState
 import com.anasexpenses.budget.ui.components.BudgetFilterChip
 import com.anasexpenses.budget.ui.components.CategoryDropdownField
 import com.anasexpenses.budget.ui.components.FilterChipRow
-import com.anasexpenses.budget.ui.components.TransactionRow
+import com.anasexpenses.budget.ui.components.TransactionDayCard
 import com.anasexpenses.budget.ui.theme.LocalSpacing
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -84,6 +85,7 @@ fun TransactionsScreen(
     val filterAccountName =
         filterAccountId?.let { aid -> accounts.find { it.id == aid }?.name }
     val accountNamesById = remember(accounts) { accounts.associate { it.id to it.name } }
+    val categoryNamesById = remember(categories) { categories.associate { it.id to it.name } }
 
     var manualOpen by remember { mutableStateOf(false) }
     var manualMerchant by remember { mutableStateOf("") }
@@ -167,12 +169,16 @@ fun TransactionsScreen(
             }
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = {
-                manualCategoryId = filterCategoryId ?: -1L
-                manualMerchant = ""
-                manualAmount = ""
-                manualOpen = true
-            }) {
+            FloatingActionButton(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                onClick = {
+                    manualCategoryId = filterCategoryId ?: -1L
+                    manualMerchant = ""
+                    manualAmount = ""
+                    manualOpen = true
+                },
+            ) {
                 Icon(Icons.Default.Add, contentDescription = stringResource(R.string.manual_entry_add))
             }
         },
@@ -254,10 +260,11 @@ fun TransactionsScreen(
                                 yesterdayLabel = stringResource(R.string.transactions_day_yesterday),
                             )
                         }
-                        items(txns, key = { it.id }) { t ->
-                            TransactionRow(
-                                transaction = t,
-                                onClick = { onEditTransaction(t.id) },
+                        item(key = "card-${day}") {
+                            TransactionDayCard(
+                                transactions = txns,
+                                onTransactionClick = onEditTransaction,
+                                categoryNamesById = categoryNamesById,
                                 accountNamesById = accountNamesById,
                             )
                         }
@@ -276,7 +283,7 @@ fun TransactionsScreen(
                     val cycleLabel = selectedCycle?.let {
                         val start = java.time.LocalDate.ofEpochDay(it.startEpochDay).format(cycleDateFormatter)
                         val end = java.time.LocalDate.ofEpochDay(it.endEpochDay).format(cycleDateFormatter)
-                        "$start → $end"
+                        "$start – $end"
                     } ?: ""
                     Text(
                         text = stringResource(R.string.category_edit_cycle_line, cycleLabel),
@@ -297,6 +304,7 @@ fun TransactionsScreen(
                         label = { Text(stringResource(R.string.manual_entry_amount_label)) },
                         supportingText = { Text(stringResource(R.string.manual_entry_amount_help)) },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     CategoryDropdownField(
@@ -354,7 +362,9 @@ private fun DayHeader(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = s.xs),
+            // Opaque so rows don't show through the sticky header as they scroll under it.
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = s.xs, vertical = s.xs),
     ) {
         Text(
             text = text,

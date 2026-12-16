@@ -1,6 +1,8 @@
 package com.anasexpenses.budget.ui.transactions
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,18 +11,26 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anasexpenses.budget.R
@@ -39,11 +50,13 @@ import com.anasexpenses.budget.domain.money.formatJodFromMilli
 import com.anasexpenses.budget.ui.components.AccountDropdownField
 import com.anasexpenses.budget.ui.components.CategoryDropdownField
 import com.anasexpenses.budget.ui.components.BudgetButton
-import com.anasexpenses.budget.ui.components.BudgetDestructiveButton
+import com.anasexpenses.budget.ui.components.BudgetDestructiveTextButton
 import com.anasexpenses.budget.ui.components.BudgetModalBottomSheet
 import com.anasexpenses.budget.ui.components.DiscardConfirmDialog
 import com.anasexpenses.budget.ui.theme.LocalSpacing
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
 
@@ -90,6 +103,7 @@ fun TransactionEditScreen(
     val categoryBackApplyCount by viewModel.categoryBackApplyCandidateCount.collectAsStateWithLifecycle()
     var fieldError by remember { mutableStateOf(false) }
     var deleteConfirmOpen by remember { mutableStateOf(false) }
+    var datePickerOpen by remember { mutableStateOf(false) }
     var discardOpen by remember { mutableStateOf(false) }
 
     val isTransfer = transferAccountId > 0L
@@ -147,14 +161,26 @@ fun TransactionEditScreen(
                 label = { Text(stringResource(R.string.transaction_edit_amount_jod)) },
                 isError = fieldError,
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth(),
             )
+            // Read-only field: any tap opens the calendar, so the date can't be mistyped.
+            val dateInteraction = remember { MutableInteractionSource() }
+            LaunchedEffect(dateInteraction) {
+                dateInteraction.interactions.collect { if (it is PressInteraction.Release) datePickerOpen = true }
+            }
             OutlinedTextField(
                 value = dateText,
-                onValueChange = { dateText = it; fieldError = false },
+                onValueChange = {},
+                readOnly = true,
                 label = { Text(stringResource(R.string.transaction_edit_date)) },
-                supportingText = { Text(stringResource(R.string.transaction_edit_date_hint)) },
-                isError = fieldError,
+                trailingIcon = {
+                    Icon(
+                        imageVector = Icons.Outlined.DateRange,
+                        contentDescription = stringResource(R.string.transaction_edit_pick_date),
+                    )
+                },
+                interactionSource = dateInteraction,
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -265,16 +291,11 @@ fun TransactionEditScreen(
                     color = MaterialTheme.colorScheme.error,
                 )
             }
-            // Action row: destructive (delete) on the leading edge, primary (save) trailing.
-            Row(
+            // Save is the one filled action; delete sits below it as a quiet red text button.
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(s.sm),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                BudgetDestructiveButton(
-                    label = stringResource(R.string.transaction_delete),
-                    onClick = { deleteConfirmOpen = true },
-                    modifier = Modifier.weight(1f),
-                )
                 BudgetButton(
                     label = stringResource(R.string.transaction_edit_save),
                     onClick = {
@@ -295,9 +316,42 @@ fun TransactionEditScreen(
                             if (ok) closeSheet() else fieldError = true
                         }
                     },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                BudgetDestructiveTextButton(
+                    label = stringResource(R.string.transaction_delete),
+                    onClick = { deleteConfirmOpen = true },
                 )
             }
+        }
+    }
+
+    if (datePickerOpen) {
+        val current = runCatching { LocalDate.parse(dateText.trim()) }.getOrNull() ?: LocalDate.now()
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = current.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        )
+        DatePickerDialog(
+            onDismissRequest = { datePickerOpen = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        // The picker reports the chosen day as UTC midnight.
+                        pickerState.selectedDateMillis?.let { millis ->
+                            dateText = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().format(iso)
+                            fieldError = false
+                        }
+                        datePickerOpen = false
+                    },
+                ) { Text(stringResource(android.R.string.ok)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { datePickerOpen = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        ) {
+            DatePicker(state = pickerState)
         }
     }
 

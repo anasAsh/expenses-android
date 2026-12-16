@@ -10,6 +10,7 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.anasexpenses.budget.ui.theme.ShapeSheet
 
 /**
  * Standard bottom sheet wrapper. Uses the shape and color tokens from theme,
@@ -32,7 +33,7 @@ fun BudgetModalBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier.imePadding(),
         sheetState = sheetState,
-        shape = MaterialTheme.shapes.medium,
+        shape = ShapeSheet,
         containerColor = MaterialTheme.colorScheme.surface,
         scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.5f),
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },

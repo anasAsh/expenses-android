@@ -11,6 +11,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.anasexpenses.budget.ui.theme.ShapeButton
 
 /** Primary CTA — at most one per screen. */
 @Composable
@@ -22,9 +23,9 @@ fun BudgetButton(
 ) {
     Button(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 48.dp),
+        modifier = modifier.heightIn(min = 52.dp),
         enabled = enabled,
-        shape = MaterialTheme.shapes.extraSmall,
+        shape = ShapeButton,
     ) { Text(label) }
 }
 
@@ -38,9 +39,9 @@ fun BudgetTonalButton(
 ) {
     FilledTonalButton(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 48.dp),
+        modifier = modifier.heightIn(min = 52.dp),
         enabled = enabled,
-        shape = MaterialTheme.shapes.extraSmall,
+        shape = ShapeButton,
     ) { Text(label) }
 }
 
@@ -54,9 +55,9 @@ fun BudgetOutlinedButton(
 ) {
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 48.dp),
+        modifier = modifier.heightIn(min = 52.dp),
         enabled = enabled,
-        shape = MaterialTheme.shapes.extraSmall,
+        shape = ShapeButton,
     ) { Text(label) }
 }
 
@@ -75,22 +76,18 @@ fun BudgetTextButton(
     ) { Text(label) }
 }
 
-/** Destructive action (delete, reset). Filled error color. */
+/** Destructive action (delete, reset) as a quiet text button, so it never competes with the primary CTA. */
 @Composable
-fun BudgetDestructiveButton(
+fun BudgetDestructiveTextButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    Button(
+    TextButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = 48.dp),
         enabled = enabled,
-        shape = MaterialTheme.shapes.extraSmall,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.error,
-            contentColor = MaterialTheme.colorScheme.onError,
-        ),
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
     ) { Text(label) }
 }

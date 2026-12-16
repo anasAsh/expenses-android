@@ -8,6 +8,10 @@ All notable changes to the app are tracked here. Format loosely follows [Keep a 
 - **Talabat notification capture (debug).** With notification access granted, the app saves the title and text of Talabat app notifications to a capped on-device file and lists them under Settings, to find out whether order notifications name the store. Nothing else is read and nothing leaves the phone.
 
 ### Changed
+- **Visual refresh ("clean and airy").** White cards on a soft grey background, a brighter primary blue, and a stable accent colour per category. Home is rebuilt around one large "spent" figure with a progress bar, a one-line needs-review banner, and a segmented "Where it goes" breakdown that includes unassigned spend. Transactions are grouped into one card per day with compact rows (merchant, category, time). Categories, Settings, the edit sheet and the buttons follow the same style.
+- **Typography.** Text uses the device's own font; amounts use tabular figures and thousands separators instead of a monospaced face. The bundled IBM Plex fonts are removed (about 2 MB).
+- **Transaction date is picked from a calendar** instead of typed, and amount fields open the numeric keyboard.
+- Settings actions report their result in a snackbar. The burn-down sparkline and donut chart are removed from Home.
 - **Accounts are switched off** behind `FeatureFlags.ACCOUNTS_ENABLED`. The Accounts tab, the account field on transactions and card linking are hidden; the tables and existing data are untouched. SMS rows are no longer held in needs-review because their card isn't linked, and rows that were held only for that reason are released on the next launch. ATM withdrawal SMS are ingested as ordinary spend instead of a transfer to Cash.
 - **Starting a new cycle copies the previous cycle's categories** into it, so the new cycle no longer opens with no budget.
 - Budget alert text uses the same three-decimal amounts as the rest of the app.

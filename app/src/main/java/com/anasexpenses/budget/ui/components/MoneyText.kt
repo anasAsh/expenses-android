@@ -9,13 +9,13 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.CompositionLocalProvider
-import com.anasexpenses.budget.domain.money.formatJodFromMilli
+import com.anasexpenses.budget.domain.money.formatJodDisplay
 import com.anasexpenses.budget.ui.theme.LocalAmountTypography
 
 enum class MoneySize { Small, Medium, Large }
 
 /**
- * Render a milli-JOD amount using tabular figures (IBM Plex Mono).
+ * Render a milli-JOD amount using tabular figures and thousands separators.
  *
  * The amount is rendered LTR even inside an RTL row so that "12.450 JOD"
  * never re-orders. A trailing currency suffix is included unless [showCurrency]
@@ -36,7 +36,7 @@ fun MoneyText(
         MoneySize.Large -> styles.large
     }
     val text = buildString {
-        append(formatJodFromMilli(milliJod))
+        append(formatJodDisplay(milliJod))
         if (showCurrency) append(" JOD")
     }
     // Force LTR for the numeric span so digits don't get re-ordered in Arabic.

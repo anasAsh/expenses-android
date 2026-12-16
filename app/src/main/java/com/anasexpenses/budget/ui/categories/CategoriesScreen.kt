@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -32,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -66,7 +68,7 @@ fun CategoriesScreen(
     fun formatCycleRange(start: Long, end: Long): String {
         val s1 = LocalDate.ofEpochDay(start).format(cycleDateFormatter)
         val s2 = LocalDate.ofEpochDay(end).format(cycleDateFormatter)
-        return "$s1 → $s2"
+        return "$s1 – $s2"
     }
 
     var addOpen by remember { mutableStateOf(false) }
@@ -113,6 +115,8 @@ fun CategoriesScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
                 expanded = fabExtended,
                 onClick = {
                     targetError = false
@@ -271,6 +275,7 @@ fun CategoriesScreen(
                         } else null,
                         isError = targetError,
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),

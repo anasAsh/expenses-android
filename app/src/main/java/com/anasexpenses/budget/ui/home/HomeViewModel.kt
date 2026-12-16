@@ -163,24 +163,6 @@ class HomeViewModel @Inject constructor(
                 }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
 
-    /** Daily spend buckets across the visible cycle. Index 0 = first day of cycle. */
-    val dailyBurnDown: StateFlow<List<Long>> =
-        selectedCycle.flatMapLatest { cycle ->
-            if (cycle == null) flowOf(emptyList()) else
-                transactionRepository.observeTransactionsInCycle(cycle.id).map { transactions ->
-                    val days = (cycle.endEpochDay - cycle.startEpochDay + 1L).toInt().coerceAtLeast(1)
-                    val buckets = LongArray(days)
-                    for (t in transactions) {
-                        if (t.status == TxStatus.DISMISSED) continue
-                        val idx = (t.dateEpochDay - cycle.startEpochDay).toInt()
-                        if (idx in 0 until days) {
-                            buckets[idx] += BudgetRollup.signedAmountMilliJod(t)
-                        }
-                    }
-                    buckets.toList()
-                }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
     /**
      * Linear cycle-end projection at today's pace.
      * Returns [Long.MIN_VALUE] when today is outside the visible cycle, or when the cycle is too

@@ -1,12 +1,15 @@
 package com.anasexpenses.budget.ui.components
 
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
@@ -32,7 +35,12 @@ fun BudgetBottomNav(
     items: List<BudgetNavItem>,
     modifier: Modifier = Modifier,
 ) {
-    NavigationBar(modifier = modifier) {
+    val cs = MaterialTheme.colorScheme
+    NavigationBar(
+        modifier = modifier,
+        containerColor = cs.surface,
+        tonalElevation = 0.dp,
+    ) {
         for (item in items) {
             NavigationBarItem(
                 icon = {
@@ -44,6 +52,13 @@ fun BudgetBottomNav(
                 label = { Text(item.label) },
                 selected = item.selected,
                 onClick = item.onClick,
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = cs.primary,
+                    selectedTextColor = cs.primary,
+                    indicatorColor = cs.primaryContainer,
+                    unselectedIconColor = cs.onSurfaceVariant,
+                    unselectedTextColor = cs.onSurfaceVariant,
+                ),
             )
         }
     }

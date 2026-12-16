@@ -1,6 +1,7 @@
 package com.anasexpenses.budget.ui.home
 
 import android.content.Intent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,9 +15,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -39,6 +42,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -48,8 +54,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anasexpenses.budget.R
-import com.anasexpenses.budget.domain.money.formatJodFromMilli
+import com.anasexpenses.budget.ui.components.BudgetCard
 import com.anasexpenses.budget.ui.components.Coachmark
+import com.anasexpenses.budget.ui.components.TransactionDayCard
 import com.anasexpenses.budget.ui.permissions.SmsBankPermissionBanner
 import com.anasexpenses.budget.ui.theme.LocalSpacing
 import com.anasexpenses.budget.ui.tour.FirstLaunchTourViewModel
@@ -77,12 +84,12 @@ fun HomeScreen(
     val unassignedSpend by viewModel.unassignedSpendMilliJod.collectAsStateWithLifecycle()
     val selectedCycle by viewModel.selectedCycle.collectAsStateWithLifecycle()
     val cycles by viewModel.cycles.collectAsStateWithLifecycle()
-    val dailyBurnDown by viewModel.dailyBurnDown.collectAsStateWithLifecycle()
     val projected by viewModel.projectedCycleEndSpend.collectAsStateWithLifecycle()
     val needsReview by viewModel.needsReviewCount.collectAsStateWithLifecycle()
     val previousCycleHasCategories by viewModel.previousCycleHasCategories.collectAsStateWithLifecycle()
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
     val accountNamesById = remember(accounts) { accounts.associate { it.id to it.name } }
+    val categoryNamesById = remember(rows) { rows.associate { it.category.id to it.category.name } }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -93,7 +100,7 @@ fun HomeScreen(
     fun formatCycleRange(startEpochDay: Long, endEpochDay: Long): String {
         val start = LocalDate.ofEpochDay(startEpochDay).format(cycleDateFormatter)
         val end = LocalDate.ofEpochDay(endEpochDay).format(cycleDateFormatter)
-        return "$start → $end"
+        return "$start – $end"
     }
 
     var manualOpen by remember { mutableStateOf(false) }
@@ -153,6 +160,8 @@ fun HomeScreen(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 expanded = fabExtended,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
                 onClick = {
                     manualMerchant = ""
                     manualAmount = ""
@@ -189,11 +198,33 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = stringResource(R.string.home_title),
-                        style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier.weight(1f),
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.home_title),
+                            style = MaterialTheme.typography.headlineSmall,
+                        )
+                        // The cycle range doubles as the cycle switcher.
+                        Row(
+                            modifier = Modifier
+                                .clip(MaterialTheme.shapes.extraSmall)
+                                .clickable { cyclePickerOpen = true },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = selectedCycle?.let {
+                                    formatCycleRange(it.startEpochDay, it.endEpochDay)
+                                } ?: stringResource(R.string.home_no_cycle),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Icon(
+                                imageVector = Icons.Default.ArrowDropDown,
+                                contentDescription = stringResource(R.string.home_cycle_picker_title),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
                     IconButton(
                         onClick = {
                             val cycleLabel = selectedCycle?.let {
@@ -226,71 +257,46 @@ fun HomeScreen(
                             contentDescription = stringResource(R.string.home_share_summary),
                         )
                     }
-                    TextButton(onClick = { cyclePickerOpen = true }) {
-                        Text(
-                            selectedCycle?.let {
-                                formatCycleRange(it.startEpochDay, it.endEpochDay)
-                            } ?: stringResource(R.string.home_no_cycle),
-                        )
-                    }
                 }
             }
 
             item("summary") {
+                val cycle = selectedCycle
+                val todayEpochDay = todayDate.toEpochDay()
                 SummaryTile(
                     spentMilliJod = cycleBudget.includedSpentMilliJod,
                     targetMilliJod = cycleBudget.totalTargetMilliJod,
-                    dailySpend = dailyBurnDown,
                     projectedMilliJod = projected,
+                    dayOfCycle = cycle
+                        ?.takeIf { todayEpochDay in it.startEpochDay..it.endEpochDay }
+                        ?.let { (todayEpochDay - it.startEpochDay + 1L).toInt() },
+                    daysInCycle = cycle?.let { (it.endEpochDay - it.startEpochDay + 1L).toInt() } ?: 0,
                 )
             }
 
-            item("bento_row") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(s.md),
-                ) {
-                    WhereItGoesTile(
-                        rows = rows,
-                        modifier = Modifier.weight(1f),
-                    )
-                    NeedsReviewTile(
-                        count = needsReview,
-                        onClick = onNeedsReviewClick,
-                        modifier = Modifier.weight(1f),
-                    )
+            if (needsReview > 0) {
+                item("needs_review") {
+                    NeedsReviewBanner(count = needsReview, onClick = onNeedsReviewClick)
                 }
             }
 
-            if (unassignedSpend > 0L) {
-                item("unassigned_line") {
-                    Text(
-                        text = stringResource(
-                            R.string.home_unassigned_line,
-                            formatJodFromMilli(unassignedSpend),
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            item("where_it_goes") {
+                WhereItGoesTile(rows = rows, unassignedMilliJod = unassignedSpend)
             }
 
             item("transactions_section_header") {
                 Text(
                     text = stringResource(R.string.home_transactions_section),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(top = s.sm),
                 )
             }
 
             if (cycleTransactions.isEmpty()) {
                 item("transactions_empty") {
-                    androidx.compose.material3.Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
-                    ) {
+                    BudgetCard(modifier = Modifier.fillMaxWidth()) {
                         Text(
                             text = stringResource(R.string.home_transactions_empty_body),
-                            modifier = Modifier.padding(s.lg),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -311,13 +317,15 @@ fun HomeScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = s.xs),
+                                .background(MaterialTheme.colorScheme.background)
+                                .padding(horizontal = s.xs, vertical = s.xs),
                         )
                     }
-                    items(txns, key = { it.id }) { t ->
-                        com.anasexpenses.budget.ui.components.TransactionRow(
-                            transaction = t,
-                            onClick = { onTransactionClick(t.id) },
+                    item(key = "day-card-${day.toEpochDay()}") {
+                        TransactionDayCard(
+                            transactions = txns,
+                            onTransactionClick = onTransactionClick,
+                            categoryNamesById = categoryNamesById,
                             accountNamesById = accountNamesById,
                         )
                     }
@@ -513,6 +521,7 @@ fun HomeScreen(
                         },
                         isError = manualParseFailed,
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     )
                     com.anasexpenses.budget.ui.components.CategoryDropdownField(
                         categories = rows.map { it.category },
